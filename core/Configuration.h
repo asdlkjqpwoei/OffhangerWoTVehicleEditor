@@ -2,9 +2,13 @@
 #include "Common.h"
 #include "yaml-cpp/yaml.h"
 
-namespace OffHanger
+class YamlFile final
 {
-YAML::Node ReadYaml(FileSystem::path const& Path, size_t Maximum = 4 * 1024 * 1024);
-void WriteYaml(FileSystem::path const& Path, YAML::Node const& Document);
-std::string EmitYaml(YAML::Node const& Document);
-} // namespace OffHanger
+public:
+	YamlFile() = delete;
+
+	static YAML::Node Read(FileSystem::path const& Path, size_t Maximum = 4 * 1024 * 1024);
+	static void Write(FileSystem::path const& Path, YAML::Node const& Document);
+
+	static std::string Emit(YAML::Node const& Document);
+};

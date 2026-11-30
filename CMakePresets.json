@@ -6,7 +6,7 @@
 			"generator": "Visual Studio 18 2026",
 			"architecture": "x64",
 			"toolset": "v145",
-			"binaryDir": "${sourceDir}/build/vs2026-v2",
+			"binaryDir": "${sourceDir}/build",
 			"cacheVariables": {
 				"CMAKE_VS_NUGET_PACKAGE_RESTORE": "OFF"
 			}

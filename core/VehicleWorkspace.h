@@ -6,15 +6,16 @@
 #include <set>
 #include <unordered_set>
 
-namespace OffHanger
-{
 using NodeAddress = std::vector<size_t>;
+
 struct NodeName
 {
 	std::string Name;
 	size_t Ordinal{};
 };
+
 using NamedAddress = std::vector<NodeName>;
+
 struct VehicleDocument
 {
 	std::string Path;
@@ -22,11 +23,13 @@ struct VehicleDocument
 	Bytes InitialBytes;
 	uint32_t LoadedCrc{};
 };
+
 struct DocumentScope
 {
 	std::string Path, Component, Module;
 	NodeAddress Root;
 };
+
 struct VehicleValue
 {
 	std::string Document, DisplayPath, Value, Component, Module;
@@ -34,6 +37,7 @@ struct VehicleValue
 	bool ReadOnly{};
 	std::vector<std::string> SharedVehicles;
 };
+
 struct AppliedFile
 {
 	bool Existed{};
@@ -61,64 +65,87 @@ class VehicleWorkspace
 	uint64_t ChangeRevision{};
 	bool InBatch{}, ResetInProgress{}, ApplyInProgress{}, LegacyLedger{};
 	GameCacheResult LastCache;
+
+protected:
+	void ApplyBatchEdits(Vehicle const& Vehicle, std::vector<VehicleValue> const& Changes);
+	void ApplyDocumentReset(std::string const& Path);
+	void ApplyFieldEdit(Vehicle const& Vehicle, std::string const& Path, NodeAddress const& Address,
+						Section& Changed);
+	void ApplyPriceCurrency(Vehicle const& Vehicle, bool Gold);
+	void ApplyVehicleReset(Vehicle const& Vehicle, std::vector<VehicleValue> const& Fields,
+						   std::map<std::string, std::optional<DataSection>>& Native);
+
+	void ApplyImportedChanges(YAML::Node const& Records, Vehicle const* Selected, size_t& Count);
+
 	void BuildScopes();
+	void IndexRealParameters(SectionStructure const& Node, std::string const& Prefix, size_t Skip,
+							 bool TableRoot);
+	SectionStructure const& ReadScopeStructure(std::map<std::string, SectionStructure>& Tables,
+											   std::string const& Path);
+
 	bool AcceptsReal(std::string const& Path, Section const& Node, NamedAddress const& Names) const;
-	void Persist() const;
-	void RestoreCache();
-	Section ValidateValue(std::string const& Path, Section const& Initial, Section const& Node,
-						  NamedAddress const& Names, std::string const& Value) const;
+	void CompareXmlStructure(std::string const& Path, NamedAddress& Names, Section const& Before,
+							 Section const& After) const;
 	void ValidateStructure(std::string const& Path, DataSection const& Initial,
 						   DataSection const& Current) const;
+	Section ValidateValue(std::string const& Path, Section const& Initial, Section const& Node,
+						  NamedAddress const& Names, std::string const& Value) const;
+
 	void Commit(std::function<void()> const& Command);
 	std::vector<std::pair<std::string, Bytes>> PendingFiles() const;
+	void Persist() const;
+	void RestoreCache();
 
-  public:
+public:
 	using Progress = std::function<void(std::string const&, size_t, size_t)>;
+
+	size_t AppliedCount() const;
+	VehicleDocument const& Get(std::string const& Path) const;
+
+	inline GameCacheResult const& LastCacheRefresh() const { return LastCache; }
+
+	// Rebind after moving a fully prepared catalogue/workspace from a worker thread.
+	inline void RebindCatalog(Catalog const& Input) { Catalogue = &Input; }
+
+	inline uint64_t Revision() const { return ChangeRevision; }
+
+	std::vector<DocumentScope> const& VehicleScopes(Vehicle const& Vehicle) const;
+
 	void Open(Catalog const& Input, DefaultResources const* NativeDefaults, FileSystem::path Cache,
 			  FileSystem::path Overrides);
-	// Rebind after moving a fully prepared catalogue/workspace from a worker thread.
-	void RebindCatalog(Catalog const& Input)
-	{
-		Catalogue = &Input;
-	}
+
 	VehicleDocument& Document(std::string const& Path);
-	VehicleDocument const& Get(std::string const& Path) const;
-	std::vector<DocumentScope> const& VehicleScopes(Vehicle const& Vehicle) const;
+
 	using ValueFilter = std::function<bool(Section const&, std::string const&, DocumentScope const&)>;
-	std::vector<VehicleValue> Values(Vehicle const& Vehicle, ValueFilter const& Include = {});
+
 	std::vector<std::string> SharedUsers(DocumentScope const& Scope) const;
-	static Section& Resolve(DataSection& Document, NodeAddress const& Address);
-	static Section const& Resolve(DataSection const& Document, NodeAddress const& Address);
-	static NamedAddress Names(DataSection const& Document, NodeAddress const& Address);
-	static NodeAddress Locate(DataSection const& Document, NamedAddress const& Names);
+	std::vector<VehicleValue> Values(Vehicle const& Vehicle, ValueFilter const& Include = {});
+
 	static std::string Display(NamedAddress const& Names);
 	static bool IsReadOnly(Section const& Node);
+	static NodeAddress Locate(DataSection const& Document, NamedAddress const& Names);
+	static NamedAddress Names(DataSection const& Document, NodeAddress const& Address);
+	static Section& Resolve(DataSection& Document, NodeAddress const& Address);
+	static Section const& Resolve(DataSection const& Document, NodeAddress const& Address);
+
 	void Edit(Vehicle const& Vehicle, std::string const& Path, NodeAddress const& Address,
 			  std::string const& Value);
 	void EditBatch(Vehicle const& Vehicle, std::vector<VehicleValue> const& Changes);
-	void SetPriceCurrency(Vehicle const& Vehicle, bool Gold);
 	bool PriceCurrency(Vehicle const& Vehicle);
-	void ResetVehicle(Vehicle const& Vehicle);
+	void SetPriceCurrency(Vehicle const& Vehicle, bool Gold);
+
+	void DiscardPending();
 	void ResetDocument(std::string const& Path);
+	void ResetVehicle(Vehicle const& Vehicle);
+
 	bool HasPending() const;
-	size_t AppliedCount() const
-	{
-		return Applied.size();
-	}
-	uint64_t Revision() const
-	{
-		return ChangeRevision;
-	}
+
 	size_t ModifiedVehicleCount() const;
 	std::vector<std::string> PreviewSave() const;
-	GameCacheResult const& LastCacheRefresh() const
-	{
-		return LastCache;
-	}
-	void SaveToGame(Progress const& Report = {});
+
 	void ResetAll(Progress const& Report = {});
-	void DiscardPending();
+	void SaveToGame(Progress const& Report = {});
+
 	void ExportChanges(FileSystem::path const& Target, Vehicle const* Selected = nullptr);
 	size_t ImportChanges(FileSystem::path const& Source, Vehicle const* Selected = nullptr);
 };
-} // namespace OffHanger

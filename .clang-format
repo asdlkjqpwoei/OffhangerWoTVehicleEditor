@@ -6,12 +6,15 @@ UseTab: Always
 ColumnLimit: 110
 BreakBeforeBraces: Allman
 AllowShortBlocksOnASingleLine: Never
-AllowShortFunctionsOnASingleLine: Empty
+AllowShortFunctionsOnASingleLine: InlineOnly
+InsertBraces: true
 AllowShortIfStatementsOnASingleLine: Never
 AllowShortLoopsOnASingleLine: false
 PointerAlignment: Left
 ReferenceAlignment: Left
 DerivePointerAlignment: false
-NamespaceIndentation: None
+NamespaceIndentation: All
+AccessModifierOffset: -4
+SeparateDefinitionBlocks: Always
 SortIncludes: Never
 LineEnding: CRLF

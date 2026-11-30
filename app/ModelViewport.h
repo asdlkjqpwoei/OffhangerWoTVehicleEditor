@@ -6,14 +6,13 @@
 #include <dxgi1_3.h>
 #include <set>
 
-namespace OffHanger::Ui
-{
 class ModelViewport : public std::enable_shared_from_this<ModelViewport>
 {
 	struct DrawRange
 	{
 		uint32_t Material{}, FirstVertex{}, VertexCount{};
 	};
+
 	Controls::SwapChainPanel Panel{nullptr};
 	winrt::com_ptr<ID3D11Device> Device;
 	winrt::com_ptr<ID3D11DeviceContext> Context;
@@ -34,24 +33,45 @@ class ModelViewport : public std::enable_shared_from_this<ModelViewport>
 	bool Dragging{};
 	bool Active = true;
 	uint32_t SelectedMaterial = UINT32_MAX;
-	void Initialize();
-	void Resize();
-	void Render();
-	void Pick(float X, float Y);
-	DirectX::XMMATRIX ViewProjection() const;
-	Vector3 Eye() const;
 
-  public:
-	static std::shared_ptr<ModelViewport> Create();
-	Controls::SwapChainPanel Element() const
-	{
-		return Panel;
-	}
-	void SetMesh(std::shared_ptr<Mesh> Mesh);
-	void Fit();
-	void SetActive(bool Enabled);
-	void SelectMaterial(uint32_t Index);
 	std::function<void(uint32_t)> OnPicked;
 	std::function<void(std::string const&)> OnError;
+
+protected:
+	void Initialize();
+
+	static void HandlePointerMoved(std::weak_ptr<ModelViewport> const& Weak, IInspectable const&,
+								   Xaml::Input::PointerRoutedEventArgs const& Arguments);
+	static void HandlePointerPressed(std::weak_ptr<ModelViewport> const& Weak, IInspectable const&,
+									 Xaml::Input::PointerRoutedEventArgs const& Arguments);
+	static void HandlePointerReleased(std::weak_ptr<ModelViewport> const& Weak, IInspectable const&,
+									  Xaml::Input::PointerRoutedEventArgs const& Arguments);
+	static void HandlePointerWheelChanged(std::weak_ptr<ModelViewport> const& Weak, IInspectable const&,
+										  Xaml::Input::PointerRoutedEventArgs const& Arguments);
+	static void RenderIfAlive(std::weak_ptr<ModelViewport> const& Weak);
+	static void StopDraggingIfAlive(std::weak_ptr<ModelViewport> const& Weak);
+
+	Vector3 Eye() const;
+	DirectX::XMMATRIX ViewProjection() const;
+
+	void Pick(float X, float Y);
+
+	void Render();
+	void Resize();
+
+public:
+	inline Controls::SwapChainPanel Element() const { return Panel; }
+
+	inline void SetOnError(std::function<void(std::string const&)> Handler) { OnError = std::move(Handler); }
+
+	inline void SetOnPicked(std::function<void(uint32_t)> Handler) { OnPicked = std::move(Handler); }
+
+	static std::shared_ptr<ModelViewport> Create();
+
+	void Fit();
+
+	void SelectMaterial(uint32_t Index);
+
+	void SetActive(bool Enabled);
+	void SetMesh(std::shared_ptr<Mesh> Mesh);
 };
-} // namespace OffHanger::Ui

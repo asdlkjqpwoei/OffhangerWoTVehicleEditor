@@ -1,79 +1,167 @@
 #include "EditorWindow.h"
-namespace OffHanger::Ui
+
+using Controls::Button;
+using Controls::Grid;
+using Controls::ListView;
+using Controls::Pivot;
+using Controls::PivotItem;
+using Controls::TextBox;
+using winrt::box_value;
+using winrt::hstring;
+using winrt::unbox_value;
+
+static void ResizeVehicleCommands(IInspectable const& Sender, Xaml::SizeChangedEventArgs const& Event)
 {
-using namespace winrt;
-using namespace Controls;
+	float Width = Event.NewSize().Width;
+	UiLayout::ArrangeGridColumns(Sender.as<Grid>(), Width >= 940 ? 6 : Width >= 550 ? 3 : 2);
+}
+
+void EditorWindow::ChooseGameFolder()
+{
+	FileSystem::path Path = UiFiles::PickFile(Window, false, L"Folder", L"*", L"", true);
+	if (!Path.empty())
+	{
+		GamePath.Text(Path.wstring());
+	}
+}
+
+void EditorWindow::ReloadVehicleCatalog()
+{
+	if (!Working)
+	{
+		ScanGame();
+	}
+}
+
+void EditorWindow::ActivateSelectedVehicleTab()
+{
+	ActivateVehicleTab(VehicleTabs.SelectedIndex());
+}
+
+void EditorWindow::ActivateVehicleTab(int Index)
+{
+	RequireTextEdits();
+	DeactivateArmor();
+	++ParameterGeneration;
+	for (EditorWindow::ParameterBinding const& Binding : ParameterBindings)
+	{
+		Performance.WatchRetired(Binding.Input);
+	}
+
+	ParameterBindings.clear();
+	CurrentVehicleTab = std::clamp(Index, 0, 2);
+	if (CurrentPage != 0 || !VehicleTabs)
+	{
+		return;
+	}
+
+	ParameterItem.Content(nullptr);
+	XmlItem.Content(nullptr);
+	ArmorItem.Content(nullptr);
+
+	if (ActiveVehicle >= GameCatalog.GetVehicles().size())
+	{
+		Controls::TextBlock Prompt = UiLayout::Label(Tr("Vehicle.SelectFirst"));
+
+		if (CurrentVehicleTab == 0)
+		{
+			ParameterItem.Content(Prompt);
+		}
+		else if (CurrentVehicleTab == 1)
+		{
+			XmlItem.Content(Prompt);
+		}
+		else
+		{
+			ArmorItem.Content(Prompt);
+		}
+
+		return;
+	}
+
+	if (CurrentVehicleTab == 0)
+	{
+		ParameterItem.Content(BuildParameterPage());
+	}
+	else if (CurrentVehicleTab == 1)
+	{
+		XmlItem.Content(BuildXmlPage());
+	}
+	else
+	{
+		ArmorItem.Content(BuildModelPanel());
+		LoadModel();
+	}
+}
+
 Grid EditorWindow::BuildVehiclePage()
 {
-	auto Timing = Performance.Measure("Vehicle.BuildPage");
+	UiPerformance::Scope Timing = Performance.Measure("Vehicle.BuildPage");
 	BuildingVehicle = true;
-	auto Page = Columns({Pixels(330), Star()});
+	Controls::Grid Page = UiLayout::Columns({UiLayout::Pixels(330), UiLayout::Star()});
 	Page.Margin({8, 0, 0, 0});
-	auto Sidebar = Rows({Auto(), Auto(), Auto(), Auto(), Star()});
-	Sidebar.Children().Append(Label(Tr("Vehicle.GameFolder"), 14));
+	Controls::Grid Sidebar = UiLayout::Rows(
+		{UiLayout::Auto(), UiLayout::Auto(), UiLayout::Auto(), UiLayout::Auto(), UiLayout::Star()});
+	Sidebar.Children().Append(UiLayout::Label(Tr("Vehicle.GameFolder"), 14));
 	GamePath = TextBox();
 	GamePath.Text(Preferences.GameFolder.wstring());
 	GamePath.PlaceholderText(Tr("Vehicle.GameFolderHint"));
 	Grid::SetRow(GamePath, 1);
 	Sidebar.Children().Append(GamePath);
-	auto Location = Columns({Star(), Star()});
-	auto Browse = Button("Vehicle.Browse",
-						 [this]
-						 {
-							 auto Path = PickFile(Window, false, L"Folder", L"*", L"", true);
-							 if (!Path.empty())
-								 GamePath.Text(Path.wstring());
-						 });
+	Controls::Grid Location = UiLayout::Columns({UiLayout::Star(), UiLayout::Star()});
+
+	Controls::Button Browse =
+		Button("Vehicle.Browse", std::bind_front(&EditorWindow::ChooseGameFolder, this));
+
 	Browse.HorizontalAlignment(Xaml::HorizontalAlignment::Stretch);
 	Location.Children().Append(Browse);
-	auto Load = Button("Vehicle.Load",
-					   [this]
-					   {
-						   if (!Working)
-							   ScanGame();
-					   });
+
+	Controls::Button Load =
+		Button("Vehicle.Load", std::bind_front(&EditorWindow::ReloadVehicleCatalog, this));
+
 	Load.HorizontalAlignment(Xaml::HorizontalAlignment::Stretch);
 	Grid::SetColumn(Load, 1);
 	Location.Children().Append(Load);
 	Grid::SetRow(Location, 2);
 	Sidebar.Children().Append(Location);
-	auto Filters = BuildVehicleFilters(
-		Preferences.Chinese, VehicleFilters,
-		[this]
-		{
-			if (!BuildingVehicle)
-				Run([&] { RefreshVehicles(); });
-		},
-		true);
+
+	Controls::Grid Filters =
+		VehicleFilterControls::Build(Preferences.Chinese, VehicleFilters,
+									 std::bind_front(&EditorWindow::OnVehicleFilterChanged, this), true);
+
 	Grid::SetRow(Filters, 3);
 	Sidebar.Children().Append(Filters);
 	VehicleList = ListView();
 	Grid::SetRow(VehicleList, 4);
 	Sidebar.Children().Append(VehicleList);
 	Page.Children().Append(Sidebar);
-	auto Editor = Rows({Auto(), Auto(), Star()});
+	Controls::Grid Editor = UiLayout::Rows({UiLayout::Auto(), UiLayout::Auto(), UiLayout::Star()});
 	Grid::SetColumn(Editor, 1);
 	Page.Children().Append(Editor);
 	Grid Actions;
 	Actions.ColumnSpacing(6);
 	Actions.RowSpacing(6);
-	std::vector<Controls::Button> Commands{Button("Vehicle.Save", [this] { ApplyVehicleChanges(); }),
-										   Button("Vehicle.ResetAll", [this] { ResetAllVehicles(); }),
-										   Button("Vehicle.ExportAll", [this] { ExportChanges(false); }),
-										   Button("Vehicle.ImportAll", [this] { ImportChanges(false); }),
-										   Button("Vehicle.ImportSelected", [this] { ImportChanges(true); }),
-										   Button("Vehicle.ExportSelected", [this] { ExportChanges(true); })};
+
+	std::vector<Controls::Button> Commands{
+		Button("Vehicle.Save", std::bind_front(&EditorWindow::ApplyVehicleChanges, this)),
+		Button("Vehicle.ResetAll", std::bind_front(&EditorWindow::ResetAllVehicles, this)),
+		Button("Vehicle.ExportAll", std::bind_front(&EditorWindow::ExportChanges, this, false)),
+		Button("Vehicle.ImportAll", std::bind_front(&EditorWindow::ImportChanges, this, false)),
+		Button("Vehicle.ImportSelected", std::bind_front(&EditorWindow::ImportChanges, this, true)),
+		Button("Vehicle.ExportSelected", std::bind_front(&EditorWindow::ExportChanges, this, true))};
+
 	static char const* Captions[] = {"Vehicle.Save",
 									 "Vehicle.ResetAll",
 									 "Vehicle.ExportAllCaption",
 									 "Vehicle.ImportAllCaption",
 									 "Vehicle.ImportSelectedCaption",
 									 "Vehicle.ExportSelectedCaption"};
+
 	for (size_t Index = 0; Index < Commands.size(); ++Index)
 	{
-		auto const& Command = Commands[Index];
+		Controls::Button const& Command = Commands[Index];
 		Xaml::Automation::AutomationProperties::SetName(Command, unbox_value<hstring>(Command.Content()));
-		auto Caption = Label(Tr(Captions[Index]), 12);
+		Controls::TextBlock Caption = UiLayout::Label(Tr(Captions[Index]), 12);
 		Caption.TextAlignment(Xaml::TextAlignment::Center);
 		Command.Content(Caption);
 		Command.HorizontalAlignment(Xaml::HorizontalAlignment::Stretch);
@@ -82,15 +170,13 @@ Grid EditorWindow::BuildVehiclePage()
 		Command.Padding({6, 5, 6, 5});
 		Actions.Children().Append(Command);
 	}
-	ArrangeGridColumns(Actions, 6);
-	Actions.SizeChanged(
-		[](auto const& Sender, Xaml::SizeChangedEventArgs const& Event)
-		{
-			auto Width = Event.NewSize().Width;
-			ArrangeGridColumns(Sender.as<Grid>(), Width >= 940 ? 6 : Width >= 550 ? 3 : 2);
-		});
+
+	UiLayout::ArrangeGridColumns(Actions, 6);
+
+	Actions.SizeChanged(ResizeVehicleCommands);
+
 	Editor.Children().Append(Actions);
-	VehicleTitle = Label(Tr("Vehicle.SelectFirst"), 24);
+	VehicleTitle = UiLayout::Label(Tr("Vehicle.SelectFirst"), 24);
 	Grid::SetRow(VehicleTitle, 1);
 	Editor.Children().Append(VehicleTitle);
 	VehicleTabs = Pivot();
@@ -100,70 +186,112 @@ Grid EditorWindow::BuildVehiclePage()
 	XmlItem.Header(box_value(Tr("Tab.Xml")));
 	ArmorItem = PivotItem();
 	ArmorItem.Header(box_value(Tr("Tab.Armor")));
-	for (auto Item : {ParameterItem, XmlItem, ArmorItem})
+	for (Controls::PivotItem Item : {ParameterItem, XmlItem, ArmorItem})
+	{
 		VehicleTabs.Items().Append(Item);
+	}
+
 	VehicleTabs.SelectedIndex(CurrentVehicleTab);
 	Grid::SetRow(VehicleTabs, 2);
 	Editor.Children().Append(VehicleTabs);
-	VehicleTabs.SelectionChanged(
-		[this](auto&&, auto&&)
-		{
-			if (!BuildingVehicle && VehicleTabs.SelectedIndex() != CurrentVehicleTab)
-				Run([&] { ActivateVehicleTab(VehicleTabs.SelectedIndex()); });
-		});
-	VehicleList.SelectionChanged(
-		[this](auto&&, auto&&)
-		{
-			if (!BuildingVehicle)
-				Run([&] { SelectVehicle(); });
-		});
+
+	VehicleTabs.SelectionChanged(std::bind(&EditorWindow::OnVehicleSelectionChanged, this));
+
+	VehicleList.SelectionChanged(std::bind(&EditorWindow::OnVehicleTabChanged, this));
+
 	RefreshVehicles();
 	BuildingVehicle = false;
-	if (ActiveVehicle < GameCatalog.Vehicles.size())
+
+	if (ActiveVehicle < GameCatalog.GetVehicles().size())
 	{
-		auto Found = std::find(VehicleRows.begin(), VehicleRows.end(), ActiveVehicle);
+		std::vector<size_t>::iterator Found =
+			std::find(VehicleRows.begin(), VehicleRows.end(), ActiveVehicle);
 		if (Found != VehicleRows.end())
+		{
 			VehicleList.SelectedIndex(int(Found - VehicleRows.begin()));
+		}
+
 	}
+
 	ActivateVehicleTab(CurrentVehicleTab);
+
 	return Page;
 }
+
 void EditorWindow::EnsureVehicleListings()
 {
 	if (ParameterRules)
+	{
 		VehicleListings.Refresh(GameCatalog, VehicleData, *ParameterRules);
+	}
 }
+
+void EditorWindow::OnVehicleFilterChanged()
+{
+	if (!BuildingVehicle)
+	{
+		Run(std::bind_front(&EditorWindow::RefreshVehicles, this));
+	}
+}
+
+void EditorWindow::OnVehicleSelectionChanged()
+{
+	if (!BuildingVehicle && VehicleTabs.SelectedIndex() != CurrentVehicleTab)
+	{
+		Run(std::bind_front(&EditorWindow::ActivateSelectedVehicleTab, this));
+	}
+}
+
+void EditorWindow::OnVehicleTabChanged()
+{
+	if (!BuildingVehicle)
+	{
+		Run(std::bind_front(&EditorWindow::SelectVehicle, this));
+	}
+}
+
 void EditorWindow::RefreshVehicles()
 {
-	auto Timing = Performance.Measure("Vehicle.RefreshList");
+	UiPerformance::Scope Timing = Performance.Measure("Vehicle.RefreshList");
 	if (!VehicleList)
+	{
 		return;
+	}
+
 	bool PreviousBuilding = BuildingVehicle;
 	BuildingVehicle = true;
-	auto Previous = ActiveVehicle;
-	auto PreviousRows = std::move(VehicleRows);
+	size_t Previous = ActiveVehicle;
+	std::vector<size_t> PreviousRows = std::move(VehicleRows);
 	VehicleRows.clear();
 	EnsureVehicleListings();
-	VehicleRows = VehicleListings.Select(ReadVehicleFilter(VehicleFilters));
+	VehicleRows = VehicleListings.Select(VehicleFilterControls::Read(VehicleFilters));
 	std::vector<hstring> Labels;
 	Labels.reserve(VehicleRows.size());
-	for (auto Index : VehicleRows)
+
+	for (unsigned long long Index : VehicleRows)
 	{
-		auto const& Vehicle = GameCatalog.Vehicles[Index];
-		auto Tier = VehicleListings.At(Index).Tier;
-		Labels.push_back(HString(Vehicle.DisplayName + " · " + std::to_string(Tier) + "\n" + Vehicle.Name));
+		Vehicle const& Vehicle = GameCatalog.GetVehicles()[Index];
+		int Tier = VehicleListings.At(Index).Tier;
+		Labels.push_back(
+			UiText::HString(Vehicle.DisplayName + " · " + std::to_string(Tier) + "\n" + Vehicle.Name));
 	}
+
 	if (!VehicleList.ItemsSource() || VehicleRows != PreviousRows || Labels != VehicleLabels)
 	{
 		VehicleLabels = Labels;
-		SetListRows(VehicleList, Labels);
+		UiLayout::SetListRows(VehicleList, Labels);
 	}
-	auto Found = std::find(VehicleRows.begin(), VehicleRows.end(), Previous);
+
+	std::vector<size_t>::iterator Found = std::find(VehicleRows.begin(), VehicleRows.end(), Previous);
+
 	if (Found != VehicleRows.end())
 	{
-		auto Index = int(Found - VehicleRows.begin());
+		int Index = int(Found - VehicleRows.begin());
 		if (VehicleList.SelectedIndex() != Index)
+		{
 			VehicleList.SelectedIndex(Index);
+		}
+
 	}
 	else if (Previous != SIZE_MAX)
 	{
@@ -171,61 +299,35 @@ void EditorWindow::RefreshVehicles()
 		VehicleTitle.Text(Tr("Vehicle.SelectFirst"));
 		ActivateVehicleTab(CurrentVehicleTab);
 	}
+
 	BuildingVehicle = PreviousBuilding;
 }
+
 void EditorWindow::SelectVehicle()
 {
-	auto Timing = Performance.Measure("Vehicle.Select");
-	auto Index = VehicleList.SelectedIndex();
+	UiPerformance::Scope Timing = Performance.Measure("Vehicle.Select");
+	int32_t Index = VehicleList.SelectedIndex();
 	if (Index < 0 || size_t(Index) >= VehicleRows.size())
+	{
 		return;
+	}
+
 	if (ActiveVehicle == VehicleRows[Index])
+	{
 		return;
+	}
+
 	if (!FlushTextEdits())
 	{
 		BuildingVehicle = true;
-		auto Previous = std::find(VehicleRows.begin(), VehicleRows.end(), ActiveVehicle);
+		std::vector<size_t>::iterator Previous =
+			std::find(VehicleRows.begin(), VehicleRows.end(), ActiveVehicle);
 		VehicleList.SelectedIndex(Previous == VehicleRows.end() ? -1 : int(Previous - VehicleRows.begin()));
 		BuildingVehicle = false;
 		RequireTextEdits();
 	}
+
 	ActiveVehicle = VehicleRows[Index];
-	VehicleTitle.Text(HString(GameCatalog.Vehicles[ActiveVehicle].DisplayName));
+	VehicleTitle.Text(UiText::HString(GameCatalog.GetVehicles()[ActiveVehicle].DisplayName));
 	ActivateVehicleTab(CurrentVehicleTab);
 }
-void EditorWindow::ActivateVehicleTab(int Index)
-{
-	RequireTextEdits();
-	DeactivateArmor();
-	++ParameterGeneration;
-	for (auto const& Binding : ParameterBindings)
-		Performance.WatchRetired(Binding.Input);
-	ParameterBindings.clear();
-	CurrentVehicleTab = std::clamp(Index, 0, 2);
-	if (CurrentPage != 0 || !VehicleTabs)
-		return;
-	ParameterItem.Content(nullptr);
-	XmlItem.Content(nullptr);
-	ArmorItem.Content(nullptr);
-	if (ActiveVehicle >= GameCatalog.Vehicles.size())
-	{
-		auto Prompt = Label(Tr("Vehicle.SelectFirst"));
-		if (CurrentVehicleTab == 0)
-			ParameterItem.Content(Prompt);
-		else if (CurrentVehicleTab == 1)
-			XmlItem.Content(Prompt);
-		else
-			ArmorItem.Content(Prompt);
-		return;
-	}
-	if (CurrentVehicleTab == 0)
-		ParameterItem.Content(BuildParameterPage());
-	else if (CurrentVehicleTab == 1)
-		XmlItem.Content(BuildXmlPage());
-	else
-	{
-		ArmorItem.Content(BuildModelPanel());
-		LoadModel();
-	}
-}
-} // namespace OffHanger::Ui

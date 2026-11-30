@@ -1,8 +1,6 @@
 #pragma once
 #include "VehicleWorkspace.h"
 #include <array>
-namespace OffHanger
-{
 enum class ParameterTransform
 {
 	Raw,
@@ -10,6 +8,7 @@ enum class ParameterTransform
 	PitchAngles,
 	TotalReload
 };
+
 struct ParameterInfo
 {
 	VehicleValue Field;
@@ -18,21 +17,25 @@ struct ParameterInfo
 	std::vector<size_t> Components;
 	bool InvertAngleSign{};
 };
+
 struct VehicleCategory
 {
 	std::string Kind;
 	bool HiddenByDefault{};
 	std::string Availability = "unverified", Source;
+
 	bool MatchesFilter(std::string_view Filter) const
 	{
 		return Filter.empty() ? !HiddenByDefault : Kind == Filter;
 	}
 };
+
 struct VehicleFilter
 {
 	std::string Search, Kind;
 	int Nation = -1, Tier = 0, Class = 0, Order = 0;
 };
+
 struct VehicleListing
 {
 	size_t Index{}, Family{};
@@ -40,34 +43,49 @@ struct VehicleListing
 	std::string Tags, Search;
 	VehicleCategory Category;
 };
-int VehicleClass(std::string const& Tags);
+
 class ParameterDefinitions
 {
+	class EditorFieldFilter;
+
 	YAML::Node Definitions;
+
 	struct AvailabilityRecord
 	{
 		std::string Status, Source;
 	};
+
 	struct TaxonomyRule
 	{
 		std::vector<std::string> Suffixes, Names, Tags, BaseTags, Prefixes;
 	};
+
 	std::unordered_map<std::string, AvailabilityRecord> Availability;
 	std::unordered_map<std::string, YAML::Node> FieldRules, MechanicRules, ModifierRules;
 	std::unordered_map<std::string, std::vector<YAML::Node>> FieldOverrides;
 	TaxonomyRule RentalRule, OtherRule;
 
-  public:
+public:
 	explicit ParameterDefinitions(FileSystem::path const& Path);
+
 	std::vector<ParameterInfo> Build(VehicleWorkspace& Workspace, Vehicle const& Vehicle, bool Chinese) const;
 	std::string Category(VehicleValue const& Field) const;
-	static std::string Mechanism(DataSection const& Document);
 	VehicleCategory Classify(Vehicle const& Vehicle, Section const* Metadata = nullptr,
 							 Catalog const* Catalogue = nullptr) const;
+	static std::string Mechanism(DataSection const& Document);
+
 	static std::string DisplayValue(ParameterInfo const& Info, std::string const& Stored);
 	static std::string StoredValue(ParameterInfo const& Info, std::string const& Input,
 								   std::string const& Current);
+
+protected:
+	std::string CategoryForPath(VehicleValue const& Field, std::string const& LowerPath) const;
+
+	void CompileTaxonomyRule(char const* Name, TaxonomyRule& Rule);
+	bool MatchesTaxonomyRule(std::string const& Name, std::string const& Tags, std::string const& DisplayName,
+							 bool Extension, TaxonomyRule const& Rule) const;
 };
+
 class VehicleListIndex
 {
 	Catalog const* Source{};
@@ -76,17 +94,16 @@ class VehicleListIndex
 	std::vector<VehicleListing> Entries;
 	std::array<std::vector<size_t>, 3> Orders;
 
-  public:
-	void Invalidate()
-	{
-		Source = nullptr;
-	}
+public:
+	VehicleListing const& At(size_t Index) const;
+
+	void Invalidate() { Source = nullptr; }
+
 	void Refresh(Catalog const& Catalogue, VehicleWorkspace& Workspace, ParameterDefinitions const& Rules);
-	VehicleListing const& At(size_t Index) const
-	{
-		return Entries.at(Index);
-	}
+
 	bool Matches(size_t Index, VehicleFilter const& Filter) const;
 	std::vector<size_t> Select(VehicleFilter const& Filter) const;
+
+protected:
+	int DisplayTier(Catalog const& Catalogue, Vehicle const& Vehicle) const;
 };
-} // namespace OffHanger

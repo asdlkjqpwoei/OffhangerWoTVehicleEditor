@@ -1,7 +1,6 @@
 #pragma once
 #include "Common.h"
-namespace OffHanger
-{
+
 struct ZipEntry
 {
 	std::string Name;
@@ -9,18 +8,22 @@ struct ZipEntry
 	uint32_t Crc{};
 	uint64_t Size{}, Compressed{}, Offset{};
 };
+
 class Archive
 {
 	FileSystem::path SourcePath;
 
-  public:
 	std::vector<ZipEntry> Entries;
+
+public:
+	inline std::vector<ZipEntry> const& GetEntries() const { return Entries; }
+
+	inline FileSystem::path const& GetPath() const { return SourcePath; }
+
 	explicit Archive(FileSystem::path Path, std::function<bool(std::string const&)> Filter = {});
+
 	Bytes Read(ZipEntry const& Entry) const;
-	FileSystem::path const& GetPath() const
-	{
-		return SourcePath;
-	}
+
+	static void WriteZip(FileSystem::path const& Path,
+						 std::vector<std::pair<std::string, Bytes>> const& Files);
 };
-void WriteZip(FileSystem::path const& Path, std::vector<std::pair<std::string, Bytes>> const& Files);
-} // namespace OffHanger

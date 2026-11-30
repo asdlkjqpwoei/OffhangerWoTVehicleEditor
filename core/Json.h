@@ -1,11 +1,16 @@
 #pragma once
 #include "../third_party/json/json.hpp"
 #include "Pickle.h"
-namespace OffHanger
-{
 using Json = nlohmann::ordered_json;
-ValuePtr FromJson(Json const& Json);
-Json ToJson(ValuePtr const& Value);
-ValuePtr ReadJson(Bytes const& Bytes);
-Bytes WriteJson(ValuePtr const& Value);
-} // namespace OffHanger
+
+class SaveJson final
+{
+public:
+	SaveJson() = delete;
+
+	static ValuePtr Read(Bytes const& Bytes);
+	static Bytes Write(ValuePtr const& Value);
+
+	static ValuePtr FromJson(Json const& Json);
+	static Json ToJson(ValuePtr const& Value);
+};

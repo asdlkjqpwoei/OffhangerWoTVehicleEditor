@@ -53,6 +53,8 @@ if(OHEDITOR_BUILD_APP)
 		# directory short even when users extract the project in a deep path.
 		VS_GLOBAL_GeneratedFilesDir "$(ProjectDir)g\\$(Configuration)\\"
 		VS_GLOBAL_WindowsTargetPlatformMinVersion "10.0.19041.0"
+		# Enable PackageReference restore when building the generated solution in Visual Studio.
+		VS_GLOBAL_EnableNativePackageReferenceSupport true
 		VS_GLOBAL_NuGetAudit false VS_GLOBAL_RestoreRecursive false
 		VS_USER_PROPS "${CMAKE_CURRENT_SOURCE_DIR}/cmake/WinUI.props"
 		VS_PACKAGE_REFERENCES "Microsoft.Windows.CppWinRT_2.0.250303.1;Microsoft.WindowsAppSDK.WinUI_1.8.260224000;Microsoft.Web.WebView2_1.0.3179.45;Microsoft.Windows.SDK.BuildTools_10.0.26100.4654"
@@ -70,7 +72,7 @@ if(OHEDITOR_BUILD_APP)
 			VERBATIM)
 		# Attach the copy rule to the original asset, keeping output copies out of the IDE.
 		target_sources(OffHangerWoTOfflineVehicleEditor PRIVATE "${Source}")
-		source_group("Configuration and defaults" FILES "${Source}")
+		source_group("Configuration" FILES "${Source}")
 	endforeach()
 endif()
 if(OHEDITOR_BUILD_TESTS)

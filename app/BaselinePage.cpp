@@ -1,64 +1,92 @@
 #include "EditorWindow.h"
-namespace OffHanger::Ui
-{
-using namespace winrt;
-using namespace Controls;
+
+using Controls::Button;
+using Controls::Grid;
+using winrt::fire_and_forget;
+using winrt::resume_background;
+
 Grid EditorWindow::BuildBaselinePage()
 {
-	auto Page = Rows({Star(), Auto(), Star()});
-	auto Content = Stack(false, 18);
+	Controls::Grid Page = UiLayout::Rows({UiLayout::Star(), UiLayout::Auto(), UiLayout::Star()});
+	Controls::StackPanel Content = UiLayout::Stack(false, 18);
 	Content.MaxWidth(760);
 	Content.Margin({30, 20, 30, 20});
 	Content.HorizontalAlignment(Xaml::HorizontalAlignment::Center);
-	Content.Children().Append(Label(Tr("Baseline.Title"), 28));
-	Content.Children().Append(Label(Tr("Baseline.Description"), 15));
-	auto Choices = Columns({Star(), Star()});
-	auto File = Button("Baseline.File", [this] { ImportBaseline(false); });
-	auto Game = Button("Baseline.Game", [this] { ImportBaseline(true); });
-	for (auto Item : {File, Game})
+	Content.Children().Append(UiLayout::Label(Tr("Baseline.Title"), 28));
+	Content.Children().Append(UiLayout::Label(Tr("Baseline.Description"), 15));
+	Controls::Grid Choices = UiLayout::Columns({UiLayout::Star(), UiLayout::Star()});
+	Controls::Button File =
+		Button("Baseline.File", std::bind_front(&EditorWindow::ImportBaseline, this, false));
+	Controls::Button Game =
+		Button("Baseline.Game", std::bind_front(&EditorWindow::ImportBaseline, this, true));
+
+	for (Controls::Button Item : {File, Game})
 	{
 		Item.HorizontalAlignment(Xaml::HorizontalAlignment::Stretch);
 		Item.MinHeight(46);
 	}
+
 	Choices.Children().Append(File);
 	Grid::SetColumn(Game, 1);
 	Choices.Children().Append(Game);
 	Content.Children().Append(Choices);
 	Content.Children().Append(
-		Label(Tr("Baseline.Location") + HString(PathUtf8(ApplicationFolder() / L"script.pkg")), 12));
+		UiLayout::Label(Tr("Baseline.Location") +
+							UiText::HString(FileIO::PathUtf8(UiFiles::ApplicationFolder() / L"script.pkg")),
+						12));
 	if (!BaselineError.empty())
-		Content.Children().Append(Label(HString(BaselineError), 12));
+	{
+		Content.Children().Append(UiLayout::Label(UiText::HString(BaselineError), 12));
+	}
+
 	Grid::SetRow(Content, 1);
 	Page.Children().Append(Content);
+
 	return Page;
 }
+
 fire_and_forget EditorWindow::ImportBaseline(bool FromGame)
 {
-	auto Lifetime = shared_from_this();
+	std::shared_ptr<EditorWindow> Lifetime = shared_from_this();
 	if (Working)
+	{
 		co_return;
+	}
+
 	try
 	{
-		EnsureWritesAllowed();
-		auto Selected =
-			PickFile(Window, false, L"Original client scripts", FromGame ? L"*" : L"*.pkg", L"", FromGame);
+		GameProcess::EnsureWritesAllowed();
+		FileSystem::path Selected = UiFiles::PickFile(Window, false, L"Original client scripts",
+													  FromGame ? L"*" : L"*.pkg", L"", FromGame);
 		if (Selected.empty())
+		{
 			co_return;
-		auto Source = Selected;
+		}
+
+		FileSystem::path Source = Selected;
+
 		if (FromGame)
 		{
 			Source = Selected / L"res/packages/scripts.pkg";
 			if (!FileSystem::is_regular_file(Source))
+			{
 				Source = Selected / L"res/packages/script.pkg";
+			}
+
 		}
+
 		if (!FileSystem::is_regular_file(Source))
-			throw std::runtime_error(String(Tr("Baseline.NotFound")));
+		{
+			throw std::runtime_error(UiText::String(Tr("Baseline.NotFound")));
+		}
+
 		SetWorking(true, "Baseline.Importing");
-		apartment_context UiThread;
-		auto Target = ApplicationFolder() / L"script.pkg";
+		winrt::apartment_context UiThread;
+		FileSystem::path Target = UiFiles::ApplicationFolder() / L"script.pkg";
 		std::exception_ptr Failure;
 		std::shared_ptr<DefaultResources const> Installed;
 		co_await resume_background();
+
 		try
 		{
 			DefaultResources::Install(Source, Target);
@@ -68,36 +96,58 @@ fire_and_forget EditorWindow::ImportBaseline(bool FromGame)
 		{
 			Failure = std::current_exception();
 		}
+
 		co_await UiThread;
 		SetWorking(false);
 		if (Failure)
+		{
 			std::rethrow_exception(Failure);
+		}
+
 		NativeDefaults = std::move(Installed);
 		BaselineError.clear();
+
 		if (FromGame)
+		{
 			Preferences.GameFolder = Selected;
+		}
 		else
 		{
-			auto Game = Source.parent_path().parent_path().parent_path();
+			FileSystem::path Game = Source.parent_path().parent_path().parent_path();
 			if (FileSystem::is_regular_file(Game / L"paths.xml"))
+			{
 				Preferences.GameFolder = Game;
+			}
+
 		}
-		if (!GameRunning())
+
+		if (!GameProcess::IsRunning())
+		{
 			Preferences.Save();
+		}
+
 		CurrentPage = 0;
 		BuildShell();
 		SetStatus(Tr("Baseline.Ready"));
 		co_await RestoreSession();
 		if (CloseRequested)
+		{
 			RequestClose();
+		}
+
 	}
 	catch (...)
 	{
 		SetWorking(false);
+
 		if (CloseRequested)
+		{
 			RequestClose();
+		}
 		else
-			Run([] { throw; });
+		{
+			Run(RethrowCurrentException);
+		}
+
 	}
 }
-} // namespace OffHanger::Ui

@@ -1,70 +1,93 @@
 #include "ModelCache.h"
 #include "Configuration.h"
-namespace OffHanger
+
+static bool IsArmorSection(Section const& Node)
 {
-namespace
+	return Node.Name == "armor";
+}
+
+static void RemoveArmor(Section& Node)
 {
-std::string SelectionKey(Vehicle const& Vehicle, AssemblySelection const& Selection)
+	std::erase_if(Node.Children, IsArmorSection);
+	for (Section& Child : Node.Children)
+	{
+		RemoveArmor(Child);
+	}
+}
+
+static uint32_t GeometryFingerprint(DataSection Definition)
+{
+	RemoveArmor(Definition.GetRoot());
+	Bytes Data = Definition.Serialize();
+
+	return BinaryData::Crc32(Data);
+}
+
+static std::string SelectionKey(Vehicle const& Vehicle, AssemblySelection const& Selection)
 {
 	return Vehicle.Name + "|" + Selection.Chassis + "|" + std::to_string(Selection.TurretSlot) + "|" +
 		   Selection.Turret + "|" + Selection.Gun + "|collision";
 }
-uint32_t GeometryFingerprint(DataSection Definition)
+
+std::optional<Mesh> ModelCache::Load(FileSystem::path const& Folder, std::string const& Signature,
+									 Vehicle const& Vehicle, DataSection const& Definition,
+									 AssemblySelection const& Selection)
 {
-	std::function<void(Section&)> RemoveArmor = [&](Section& Node)
-	{
-		std::erase_if(Node.Children, [](Section const& Child) { return Child.Name == "armor"; });
-		for (auto& Child : Node.Children)
-			RemoveArmor(Child);
-	};
-	RemoveArmor(Definition.Root);
-	auto Data = Definition.Serialize();
-	return Crc32(Data);
-}
-} // namespace
-FileSystem::path ModelCachePath(FileSystem::path const& Folder, Vehicle const& Vehicle,
-								AssemblySelection const& Selection)
-{
-	auto Key = SelectionKey(Vehicle, Selection);
-	return Folder / Wide("armor-" + std::to_string(Crc32(Bytes(Key.begin(), Key.end()))) + ".meshbin");
-}
-std::optional<Mesh> LoadModelCache(FileSystem::path const& Folder, std::string const& Signature,
-								   Vehicle const& Vehicle, DataSection const& Definition,
-								   AssemblySelection const& Selection)
-{
-	auto Path = ModelCachePath(Folder, Vehicle, Selection);
-	auto MetadataPath = Path;
+	FileSystem::path Path = ModelCache::Path(Folder, Vehicle, Selection);
+	FileSystem::path MetadataPath = Path;
 	MetadataPath.replace_extension(L"yaml");
 	if (!FileSystem::is_regular_file(Path) || !FileSystem::is_regular_file(MetadataPath))
+	{
 		return {};
-	auto Metadata = ReadYaml(MetadataPath);
+	}
+
+	YAML::Node Metadata = YamlFile::Read(MetadataPath);
 	if (Metadata["format"].as<std::string>() != "OffHanger.ArmorCache" ||
 		Metadata["selection"].as<std::string>() != SelectionKey(Vehicle, Selection) ||
 		Metadata["signature"].as<std::string>() != Signature ||
 		Metadata["definition_crc"].as<uint32_t>() != GeometryFingerprint(Definition))
+	{
 		return {};
-	auto Data = ReadFile(Path);
-	if (Crc32(Data) != Metadata["crc"].as<uint32_t>())
+	}
+
+	Bytes Data = FileIO::Read(Path);
+	if (BinaryData::Crc32(Data) != Metadata["crc"].as<uint32_t>())
+	{
 		return {};
-	auto Result = ReadSdkMesh(Data);
-	ApplyArmorThickness(Result, Definition, Selection);
+	}
+
+	Mesh Result = MeshCodec::ReadSdk(Data);
+	VehicleModel::ApplyArmorThickness(Result, Definition, Selection);
+
 	return Result;
 }
-void SaveModelCache(FileSystem::path const& Folder, std::string const& Signature, Vehicle const& Vehicle,
-					DataSection const& Definition, AssemblySelection const& Selection, Mesh const& Geometry)
+
+FileSystem::path ModelCache::Path(FileSystem::path const& Folder, Vehicle const& Vehicle,
+								  AssemblySelection const& Selection)
 {
-	if (GameRunning())
+	std::string Key = SelectionKey(Vehicle, Selection);
+	return Folder /
+		   TextUtils::Wide("armor-" + std::to_string(BinaryData::Crc32(Bytes(Key.begin(), Key.end()))) +
+						   ".meshbin");
+}
+
+void ModelCache::Save(FileSystem::path const& Folder, std::string const& Signature, Vehicle const& Vehicle,
+					  DataSection const& Definition, AssemblySelection const& Selection, Mesh const& Geometry)
+{
+	if (GameProcess::IsRunning())
+	{
 		return;
-	auto Path = ModelCachePath(Folder, Vehicle, Selection);
-	auto Data = WriteSdkMesh(Geometry);
+	}
+
+	FileSystem::path Path = ModelCache::Path(Folder, Vehicle, Selection);
+	Bytes Data = MeshCodec::WriteSdk(Geometry);
 	YAML::Node Metadata;
 	Metadata["format"] = "OffHanger.ArmorCache";
 	Metadata["selection"] = SelectionKey(Vehicle, Selection);
 	Metadata["signature"] = Signature;
 	Metadata["definition_crc"] = GeometryFingerprint(Definition);
-	Metadata["crc"] = Crc32(Data);
-	AtomicWrite(Path, Data, false);
+	Metadata["crc"] = BinaryData::Crc32(Data);
+	FileIO::AtomicWrite(Path, Data, false);
 	Path.replace_extension(L"yaml");
-	WriteYaml(Path, Metadata);
+	YamlFile::Write(Path, Metadata);
 }
-} // namespace OffHanger

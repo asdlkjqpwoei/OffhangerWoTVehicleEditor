@@ -1,13 +1,14 @@
 #pragma once
 #include "SaveGame.h"
 #include <set>
-namespace OffHanger
-{
+
 struct Passport
 {
 	uint16_t First{}, Last{}, Icon{};
+
 	bool operator==(Passport const&) const = default;
 };
+
 struct CrewInfo
 {
 	int Nation{}, Role{};
@@ -19,12 +20,7 @@ struct CrewInfo
 	std::vector<uint8_t> Skills;
 	uint8_t LastSkillLevel{}, FreeSkills{};
 };
-CrewInfo ParseCrew(Bytes const& Descriptor, bool Legacy922 = false);
-Bytes BuildCrew(int Nation, uint16_t Vehicle, int Role, Passport Passport, bool Female = false,
-				bool Premium = false, bool Legacy922 = false);
-Bytes ChangeCrewPassport(Bytes const& Original, Passport Passport, bool Female, bool Premium,
-						 bool Legacy922 = false);
-Bytes ChangeCrewVehicle(Bytes const& Original, uint16_t Vehicle, bool Legacy922 = false);
+
 struct CrewGroup
 {
 	std::string Nation, Key, Label, Tags;
@@ -38,23 +34,29 @@ struct CrewGroup
 	std::vector<std::string> MemberNames;
 	std::vector<int> AllowedRoles;
 };
+
 class CrewCatalog
 {
 	std::unordered_map<uint64_t, size_t> PassportGroups;
 	std::unordered_map<uint32_t, std::vector<size_t>> IconGroups;
 	std::unordered_map<uint32_t, std::string> FirstNames, LastNames;
 
-  public:
 	std::vector<CrewGroup> Groups;
-	void Scan(Catalog const& Catalog);
-	CrewGroup const* Ordinary(int Nation, bool Female) const;
-	bool IsSpecial(CrewInfo const& Info) const;
-	CrewGroup const* GroupFor(CrewInfo const& Info) const;
-	std::string NameFor(CrewInfo const& Info) const;
 	uint8_t BrotherhoodSkill{};
+
+public:
+	inline uint8_t GetBrotherhoodSkill() const { return BrotherhoodSkill; }
+
+	inline std::vector<CrewGroup> const& GetGroups() const { return Groups; }
+
+	void Scan(Catalog const& Catalog);
+
+	CrewGroup const* GroupFor(CrewInfo const& Info) const;
+	bool IsSpecial(CrewInfo const& Info) const;
+	std::string NameFor(CrewInfo const& Info) const;
+	CrewGroup const* Ordinary(int Nation, bool Female) const;
 };
-int CrewRoleId(std::string_view Name);
-int CrewRoleOrder(int Role);
+
 struct CrewSlot
 {
 	int64_t InventoryId{}, VehicleId{};
@@ -63,8 +65,33 @@ struct CrewSlot
 	Bytes Descriptor;
 	CrewInfo Info;
 };
-std::vector<CrewSlot> CrewSlots(SaveGame& Save, std::set<int64_t> const& SelectedVehicles = {});
-size_t AssignCrewGroup(SaveGame& Save, CrewCatalog const& Catalog, std::vector<size_t> const& GroupIndices,
-					   std::set<int64_t> const& SelectedVehicles, bool Preview = false);
-size_t RecruitCrewGroup(SaveGame& Save, CrewGroup const& Group, size_t Count);
-} // namespace OffHanger
+
+class CrewDescriptor final
+{
+public:
+	CrewDescriptor() = delete;
+
+	static Bytes Build(int Nation, uint16_t Vehicle, int Role, Passport Passport, bool Female = false,
+					   bool Premium = false, bool Legacy922 = false);
+	static CrewInfo Parse(Bytes const& Descriptor, bool Legacy922 = false);
+
+	static Bytes ChangePassport(Bytes const& Original, Passport Passport, bool Female, bool Premium,
+								bool Legacy922 = false);
+	static Bytes ChangeVehicle(Bytes const& Original, uint16_t Vehicle, bool Legacy922 = false);
+
+	static int RoleId(std::string_view Name);
+	static int RoleOrder(int Role);
+};
+
+class CrewAssignments final
+{
+public:
+	CrewAssignments() = delete;
+
+	static std::vector<CrewSlot> Slots(SaveGame& Save, std::set<int64_t> const& SelectedVehicles = {});
+
+	static size_t AssignGroup(SaveGame& Save, CrewCatalog const& Catalog,
+							  std::vector<size_t> const& GroupIndices,
+							  std::set<int64_t> const& SelectedVehicles, bool Preview = false);
+	static size_t RecruitGroup(SaveGame& Save, CrewGroup const& Group, size_t Count);
+};
