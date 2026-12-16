@@ -9,10 +9,15 @@ static bool CandidateComesBefore(RecruitCandidate const& A, RecruitCandidate con
 
 static bool CrewComesBefore(OwnedCrew const& A, OwnedCrew const& B)
 {
-	return std::tuple(A.VehicleId != 0, A.VehicleId ? uint64_t(A.VehicleId) : uint64_t(A.TrainingCd),
-					  CrewDescriptor::RoleOrder(A.Info.Role), A.Id, A.Key->Display()) <
-		   std::tuple(B.VehicleId != 0, B.VehicleId ? uint64_t(B.VehicleId) : uint64_t(B.TrainingCd),
-					  CrewDescriptor::RoleOrder(B.Info.Role), B.Id, B.Key->Display());
+	return std::tuple(A.VehicleId != 0,
+			   A.VehicleId ? uint64_t(A.VehicleId) : uint64_t(A.TrainingCd),
+			   CrewDescriptor::RoleOrder(A.Info.Role),
+			   A.Id,
+			   A.Key->Display()) < std::tuple(B.VehicleId != 0,
+									   B.VehicleId ? uint64_t(B.VehicleId) : uint64_t(B.TrainingCd),
+									   CrewDescriptor::RoleOrder(B.Info.Role),
+									   B.Id,
+									   B.Key->Display());
 }
 
 static ValuePtr* FindEntry(ValuePtr const& Table, ValuePtr const& Key)
@@ -25,9 +30,7 @@ static ValuePtr* FindEntry(ValuePtr const& Table, ValuePtr const& Key)
 			{
 				return &Entry.second;
 			}
-
 		}
-
 	}
 
 	return nullptr;
@@ -55,9 +58,7 @@ static ValuePtr* Descriptor(SaveGame& Save, OwnedCrew const& Crew)
 			{
 				return &Pair.second;
 			}
-
 		}
-
 	}
 
 	return Entry;
@@ -79,13 +80,9 @@ static void Detach(SaveGame& Save, OwnedCrew const& Crew)
 					{
 						Seat = Value::Make(ValueKind::None);
 					}
-
 				}
-
 			}
-
 		}
-
 	}
 
 	if (ValuePtr* Entry = FindEntry(Save.GetRoot()->Get("tankmen"), Crew.Key);
@@ -97,9 +94,7 @@ static void Detach(SaveGame& Save, OwnedCrew const& Crew)
 			{
 				(*Entry)->Set(Field, Value::Number(0));
 			}
-
 		}
-
 	}
 }
 
@@ -119,9 +114,14 @@ static Bytes ReadDescriptor(ValuePtr const& Value, bool Legacy)
 }
 
 static void AppendRosterMember(std::vector<OwnedCrew>& Result,
-							   std::unordered_map<int64_t, OwnedVehicle> const& Garage, SaveGame const& Save,
-							   Catalog const& Vehicles, CrewCatalog const& Names, ValuePtr const& Key,
-							   ValuePtr const& Record, ValuePtr const& VehicleKey, int64_t VehicleId)
+	std::unordered_map<int64_t, OwnedVehicle> const& Garage,
+	SaveGame const& Save,
+	Catalog const& Vehicles,
+	CrewCatalog const& Names,
+	ValuePtr const& Key,
+	ValuePtr const& Record,
+	ValuePtr const& VehicleKey,
+	int64_t VehicleId)
 {
 	OwnedCrew Row;
 	Row.Key = Key;
@@ -138,9 +138,7 @@ static void AppendRosterMember(std::vector<OwnedCrew>& Result,
 				Row.VehicleId = Assigned->AsInt();
 				break;
 			}
-
 		}
-
 	}
 
 	try
@@ -164,9 +162,7 @@ static void AppendRosterMember(std::vector<OwnedCrew>& Result,
 				{
 					Row.RecruitKey = Group->Key + ":" + std::to_string(Member - Group->Members.begin());
 				}
-
 			}
-
 		}
 
 		if (Vehicle const* Vehicle = Vehicles.ByCd(Row.TrainingCd))
@@ -174,7 +170,6 @@ static void AppendRosterMember(std::vector<OwnedCrew>& Result,
 			Row.VehicleName = Vehicle->DisplayName;
 			Row.Class = Vehicle::ClassFromTags(Vehicle->Tags);
 		}
-
 	}
 	catch (std::exception const&)
 	{
@@ -209,7 +204,8 @@ std::vector<RecruitCandidate> Barracks::Candidates(CrewCatalog const& Names)
 	{
 		for (size_t Member = 0,
 					Count = Group.Special ? Group.Members.size() : std::min(size_t(1), Group.Members.size());
-			 Member < Count; ++Member)
+			Member < Count;
+			++Member)
 		{
 			std::string Key = Group.Key + ":" + std::to_string(Member);
 
@@ -221,11 +217,13 @@ std::vector<RecruitCandidate> Barracks::Candidates(CrewCatalog const& Names)
 				Result.back().Repeatable = !Group.Special;
 			}
 
-			Result[ByKey.at(Key)].Variants.push_back({Group.NationId, Group.Members[Member], Group.Female,
-													  Group.Premium, Group.AllowedRoles,
-													  Group.BoundVehicles});
+			Result[ByKey.at(Key)].Variants.push_back({Group.NationId,
+				Group.Members[Member],
+				Group.Female,
+				Group.Premium,
+				Group.AllowedRoles,
+				Group.BoundVehicles});
 		}
-
 	}
 
 	std::sort(Result.begin(), Result.end(), CandidateComesBefore);
@@ -233,10 +231,11 @@ std::vector<RecruitCandidate> Barracks::Candidates(CrewCatalog const& Names)
 	return Result;
 }
 
-std::vector<OwnedCrew> Barracks::Roster(SaveGame const& Save, Catalog const& Vehicles,
-										CrewCatalog const& Names)
+std::vector<OwnedCrew> Barracks::Roster(
+	SaveGame const& Save, Catalog const& Vehicles, CrewCatalog const& Names)
 {
 	std::vector<OwnedCrew> Result;
+
 	if (!Save.GetRoot())
 	{
 		return Result;
@@ -259,13 +258,9 @@ std::vector<OwnedCrew> Barracks::Roster(SaveGame const& Save, Catalog const& Veh
 					{
 						Owners.try_emplace(Seat->AsInt(), Vehicle.InventoryId);
 					}
-
 				}
-
 			}
-
 		}
-
 	}
 
 	if (Save.IsLegacyJson())
@@ -279,14 +274,18 @@ std::vector<OwnedCrew> Barracks::Roster(SaveGame const& Save, Catalog const& Veh
 					const ValuePtr& Key = Pair.first;
 					const ValuePtr& Record = Pair.second;
 
-					AppendRosterMember(Result, Garage, Save, Vehicles, Names, Key, Record,
-									   Vehicle.InventoryKey, Vehicle.InventoryId);
+					AppendRosterMember(Result,
+						Garage,
+						Save,
+						Vehicles,
+						Names,
+						Key,
+						Record,
+						Vehicle.InventoryKey,
+						Vehicle.InventoryId);
 				}
-
 			}
-
 		}
-
 	}
 	else if (ValuePtr Tankmen = Save.GetRoot()->Get("tankmen"))
 	{
@@ -295,10 +294,16 @@ std::vector<OwnedCrew> Barracks::Roster(SaveGame const& Save, Catalog const& Veh
 			const ValuePtr& Key = Pair.first;
 			const ValuePtr& Record = Pair.second;
 
-			AppendRosterMember(Result, Garage, Save, Vehicles, Names, Key, Record, nullptr,
-							   Owners.contains(Key->AsInt(-1)) ? Owners.at(Key->AsInt(-1)) : 0);
+			AppendRosterMember(Result,
+				Garage,
+				Save,
+				Vehicles,
+				Names,
+				Key,
+				Record,
+				nullptr,
+				Owners.contains(Key->AsInt(-1)) ? Owners.at(Key->AsInt(-1)) : 0);
 		}
-
 	}
 
 	std::sort(Result.begin(), Result.end(), CrewComesBefore);
@@ -323,11 +328,8 @@ std::vector<int> Barracks::VehicleRoles(Catalog const& Vehicles, Vehicle const& 
 				{
 					Roles.push_back(Role);
 				}
-
 			}
-
 		}
-
 	}
 
 	std::sort(Roles.begin(), Roles.end(), RoleComesBefore);
@@ -373,8 +375,14 @@ void Barracks::Dismiss(SaveGame& Save, OwnedCrew const& Crew, bool FromAccount)
 	Save.SetDirty(true);
 }
 
-int64_t Barracks::Recruit(SaveGame& Save, Catalog const& Vehicles, CrewCatalog const& Names,
-						  RecruitCandidate const& Candidate, int Nation, int Class, uint32_t Cd, int Role)
+int64_t Barracks::Recruit(SaveGame& Save,
+	Catalog const& Vehicles,
+	CrewCatalog const& Names,
+	RecruitCandidate const& Candidate,
+	int Nation,
+	int Class,
+	uint32_t Cd,
+	int Role)
 {
 	if (!Save.GetRoot() || Save.IsLegacyJson())
 	{
@@ -382,6 +390,7 @@ int64_t Barracks::Recruit(SaveGame& Save, Catalog const& Vehicles, CrewCatalog c
 	}
 
 	Vehicle const* Vehicle = Vehicles.ByCd(Cd);
+
 	if (!Vehicle || !Vehicle->Enabled || !Vehicle->Listed || Vehicle->Conflict || !Vehicle->Id ||
 		Vehicle->Id > 65535 || Vehicle->NationId != Nation || Class < 1 || Class > 5 ||
 		Vehicle::ClassFromTags(Vehicle->Tags) != Class)
@@ -390,6 +399,7 @@ int64_t Barracks::Recruit(SaveGame& Save, Catalog const& Vehicles, CrewCatalog c
 	}
 
 	std::vector<int> Roles = Barracks::VehicleRoles(Vehicles, *Vehicle);
+
 	if (std::find(Roles.begin(), Roles.end(), Role) == Roles.end())
 	{
 		throw std::runtime_error("This vehicle has no seat for the selected primary role");
@@ -401,13 +411,13 @@ int64_t Barracks::Recruit(SaveGame& Save, Catalog const& Vehicles, CrewCatalog c
 	{
 		if (Variant.Nation == Nation &&
 			std::find(Variant.Roles.begin(), Variant.Roles.end(), Role) != Variant.Roles.end() &&
-			(Variant.Vehicles.empty() || std::find(Variant.Vehicles.begin(), Variant.Vehicles.end(),
-												   Vehicle->Name) != Variant.Vehicles.end()))
+			(Variant.Vehicles.empty() ||
+				std::find(Variant.Vehicles.begin(), Variant.Vehicles.end(), Vehicle->Name) !=
+					Variant.Vehicles.end()))
 		{
 			Chosen = &Variant;
 			break;
 		}
-
 	}
 
 	if (!Chosen || !Names.GetBrotherhoodSkill())
@@ -426,15 +436,12 @@ int64_t Barracks::Recruit(SaveGame& Save, Catalog const& Vehicles, CrewCatalog c
 				{
 					throw std::runtime_error("This special crew member is already owned");
 				}
-
 			}
-
 		}
-
 	}
 
-	Bytes Data = CrewDescriptor::Build(Nation, uint16_t(Vehicle->Id), Role, Chosen->Passport, Chosen->Female,
-									   Chosen->Premium);
+	Bytes Data = CrewDescriptor::Build(
+		Nation, uint16_t(Vehicle->Id), Role, Chosen->Passport, Chosen->Female, Chosen->Premium);
 	int SkillsOffset = 2 + ((Data[1] & 128) ? 2 : 1) + 3;
 	Data.erase(Data.begin() + SkillsOffset, Data.begin() + SkillsOffset + 2);
 	Data.insert(Data.begin() + SkillsOffset, {1, Names.GetBrotherhoodSkill(), 100, 1});
@@ -458,6 +465,7 @@ int64_t Barracks::Recruit(SaveGame& Save, Catalog const& Vehicles, CrewCatalog c
 	for (const std::pair<std::shared_ptr<Value>, std::shared_ptr<Value>>& Pair : Table->Pairs)
 	{
 		int64_t Existing = Pair.first->AsInt(-1);
+
 		if (Existing == INT64_MAX)
 		{
 			throw std::runtime_error("Crew inventory id limit reached");
@@ -494,6 +502,7 @@ void Barracks::SetExperience(SaveGame& Save, OwnedCrew const& Crew, uint32_t Exp
 	}
 
 	ValuePtr* Target = Descriptor(Save, Crew);
+
 	if (!Target)
 	{
 		throw std::runtime_error("The selected crew member no longer exists");
@@ -502,6 +511,7 @@ void Barracks::SetExperience(SaveGame& Save, OwnedCrew const& Crew, uint32_t Exp
 	Bytes Data = ReadDescriptor(*Target, Save.IsLegacyJson());
 	CrewInfo Info = CrewDescriptor::Parse(Data, Save.IsLegacyJson());
 	size_t Offset = Info.PassportOffset + (Save.IsLegacyJson() ? 8 : 6);
+
 	if (Offset + 4 > Data.size())
 	{
 		throw std::runtime_error("Truncated crew experience");
@@ -535,7 +545,6 @@ bool RecruitCandidate::Allows(int Nation, int Role) const
 		{
 			return true;
 		}
-
 	}
 
 	return false;
@@ -546,12 +555,12 @@ bool RecruitCandidate::AllowsVehicle(Vehicle const& Vehicle) const
 	for (RecruitVariant const& Variant : Variants)
 	{
 		if (Variant.Nation == Vehicle.NationId &&
-			(Variant.Vehicles.empty() || std::find(Variant.Vehicles.begin(), Variant.Vehicles.end(),
-												   Vehicle.Name) != Variant.Vehicles.end()))
+			(Variant.Vehicles.empty() ||
+				std::find(Variant.Vehicles.begin(), Variant.Vehicles.end(), Vehicle.Name) !=
+					Variant.Vehicles.end()))
 		{
 			return true;
 		}
-
 	}
 
 	return false;

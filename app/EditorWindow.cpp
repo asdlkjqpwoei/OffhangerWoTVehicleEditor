@@ -28,55 +28,22 @@ static bool IsWriteControlExpired(winrt::weak_ref<Controls::Control> const& Weak
 	return !Weak.get();
 }
 
-void EditorWindow::Initialize()
-{
-	Performance.SetEnabled(Preferences.ProfileUi);
-	WasGameRunning = GameProcess::IsRunning();
-	ParameterRules =
-		std::make_unique<ParameterDefinitions>(UiFiles::ApplicationFolder() / L"Config/parameters.yaml");
-	Window = Xaml::Window();
-	Window.Title(Tr("Editor.Name"));
-	Window.AppWindow().Resize({1540, 980});
-	BuildShell();
-
-	Window.AppWindow().Closing(std::bind(&EditorWindow::OnAppWindowClosing, this, std::placeholders::_2));
-
-	Window.Closed(std::bind(&EditorWindow::OnEditorWindowClosed, this));
-
-	Window.Activate();
-	WriteStateTimer = Xaml::DispatcherTimer();
-	WriteStateTimer.Interval(std::chrono::seconds(1));
-
-	WriteStateTimer.Tick(std::bind(&EditorWindow::OnWriteStateTimerTick, this));
-
-	WriteStateTimer.Start();
-	EditTimer = Xaml::DispatcherTimer();
-	EditTimer.Interval(std::chrono::milliseconds(250));
-
-	EditTimer.Tick(std::bind(&EditorWindow::OnEditTimerTick, this));
-
-	EditTimer.Start();
-	if (WasGameRunning)
-	{
-		SetStatus(Tr("Game.ReadOnly"));
-	}
-
-	Log("Main window ready");
-	RestoreSession();
-}
-
 void EditorWindow::ApplyTheme()
 {
 	using winrt::Windows::UI::Color;
 	bool Dark = Root.ActualTheme() == Xaml::ElementTheme::Dark;
 	Root.Background(Xaml::Media::SolidColorBrush(Dark ? Color{255, 32, 32, 32} : Color{255, 250, 250, 250}));
-	Color Accent{255, uint8_t(Preferences.Accent >> 16), uint8_t(Preferences.Accent >> 8),
-				 uint8_t(Preferences.Accent)};
+	Color Accent{255,
+		uint8_t(Preferences.Accent >> 16),
+		uint8_t(Preferences.Accent >> 8),
+		uint8_t(Preferences.Accent)};
 	Root.Resources().Insert(box_value(L"SystemAccentColor"), box_value(Accent));
 
-	for (wchar_t const* Name :
-		 {L"AccentFillColorDefaultBrush", L"AccentFillColorSecondaryBrush", L"AccentFillColorTertiaryBrush",
-		  L"SystemControlHighlightAccentBrush", L"SystemControlForegroundAccentBrush"})
+	for (wchar_t const* Name : {L"AccentFillColorDefaultBrush",
+			 L"AccentFillColorSecondaryBrush",
+			 L"AccentFillColorTertiaryBrush",
+			 L"SystemControlHighlightAccentBrush",
+			 L"SystemControlForegroundAccentBrush"})
 	{
 		Root.Resources().Insert(box_value(Name), Xaml::Media::SolidColorBrush(Accent));
 	}
@@ -101,8 +68,8 @@ ScrollViewer EditorWindow::BuildSettingsPage()
 	Accent.Text(Hex);
 	Page.Children().Append(Accent);
 
-	Page.Children().Append(Button("Settings.Save", std::bind_front(&EditorWindow::SaveSettingsFromControls,
-																   this, Language, Theme, Accent)));
+	Page.Children().Append(Button("Settings.Save",
+		std::bind_front(&EditorWindow::SaveSettingsFromControls, this, Language, Theme, Accent)));
 
 	Page.Children().Append(UiLayout::Label(
 		Tr("Settings.CacheLocation") + UiText::HString(FileIO::PathUtf8(Preferences.CacheFolder)), 12));
@@ -116,9 +83,9 @@ void EditorWindow::BuildShell()
 	Root = UiLayout::Rows({UiLayout::Star(), UiLayout::Auto()});
 	Root.Padding({8, 8, 12, 8});
 	Root.Language(Preferences.Chinese ? L"zh-CN" : L"en-US");
-	Root.RequestedTheme(Preferences.Theme == 1	 ? Xaml::ElementTheme::Light
-						: Preferences.Theme == 2 ? Xaml::ElementTheme::Dark
-												 : Xaml::ElementTheme::Default);
+	Root.RequestedTheme(Preferences.Theme == 1 ? Xaml::ElementTheme::Light
+			: Preferences.Theme == 2           ? Xaml::ElementTheme::Dark
+											   : Xaml::ElementTheme::Default);
 	ApplyTheme();
 	Root.ActualThemeChanged(std::bind(&EditorWindow::ApplyTheme, this));
 	Navigation = NavigationView();
@@ -129,8 +96,8 @@ void EditorWindow::BuildShell()
 	{
 		NavigationViewItem Item;
 		Item.Content(box_value(Tr(Key)));
-		Item.Icon(Controls::SymbolIcon(Navigation.MenuItems().Size() == 0 ? Controls::Symbol::Edit
-																		  : Controls::Symbol::Save));
+		Item.Icon(Controls::SymbolIcon(
+			Navigation.MenuItems().Size() == 0 ? Controls::Symbol::Edit : Controls::Symbol::Save));
 		Navigation.MenuItems().Append(Item);
 	}
 
@@ -209,6 +176,7 @@ void EditorWindow::OnAppWindowClosing(winrt::Microsoft::UI::Windowing::AppWindow
 void EditorWindow::OnEditorWindowClosed()
 {
 	CancelWork = true;
+
 	if (WriteStateTimer)
 	{
 		WriteStateTimer.Stop();
@@ -233,17 +201,18 @@ void EditorWindow::OnPaneDisplayModeChanged()
 	if (Controls::NavigationViewItem Item = Navigation.SettingsItem().try_as<NavigationViewItem>())
 	{
 		Item.Content(box_value(Tr("Navigation.Settings")));
+
 		if (CurrentPage == 2)
 		{
 			Navigation.SelectedItem(Item);
 		}
-
 	}
 }
 
 fire_and_forget EditorWindow::RequestClose()
 {
 	std::shared_ptr<EditorWindow> Lifetime = shared_from_this();
+
 	if (AllowClose)
 	{
 		co_return;
@@ -276,6 +245,7 @@ void EditorWindow::ResetPageCache()
 	DeactivateArmor();
 	++ParameterGeneration;
 	ParameterBindings.clear();
+
 	if (Navigation)
 	{
 		Navigation.Content(nullptr);
@@ -312,10 +282,11 @@ void EditorWindow::ResetPageCache()
 	TreeAddresses.clear();
 }
 
-void EditorWindow::SaveSettingsFromControls(Controls::ComboBox const& Language,
-											Controls::ComboBox const& Theme, Controls::TextBox const& Accent)
+void EditorWindow::SaveSettingsFromControls(
+	Controls::ComboBox const& Language, Controls::ComboBox const& Theme, Controls::TextBox const& Accent)
 {
 	std::string Value = TextUtils::Trim(UiText::String(Accent.Text()));
+
 	if (Value.starts_with('#'))
 	{
 		Value.erase(0, 1);
@@ -344,11 +315,11 @@ void EditorWindow::SelectNavigationPage(Controls::NavigationViewSelectionChanged
 	else
 	{
 		uint32_t Index{};
+
 		if (Navigation.MenuItems().IndexOf(Event.SelectedItem(), Index))
 		{
 			ShowPage(int(Index));
 		}
-
 	}
 }
 
@@ -363,6 +334,7 @@ void EditorWindow::ShowPage(int Index)
 	}
 
 	Index = std::clamp(Index, 0, 2);
+
 	if (CurrentPage == Index && PageCache[Index])
 	{
 		return;
@@ -404,6 +376,7 @@ void EditorWindow::ShowPage(int Index)
 	}
 
 	PageCache[Index].Visibility(Xaml::Visibility::Visible);
+
 	if (Reused && Index == 0 && CurrentVehicleTab == 2)
 	{
 		ActivateVehicleTab(2);
@@ -416,7 +389,7 @@ Controls::Button EditorWindow::Button(char const* Key, std::function<void()> Act
 	Result.Content(box_value(Tr(Key)));
 	std::string Name = std::string(Key);
 	bool ReadOnly = Name == "Vehicle.Browse" || Name == "Vehicle.Load" || Name == "Save.Open" ||
-					Name == "Save.LocateActiveSave" || Name == "Save.CloseSave";
+		Name == "Save.LocateActiveSave" || Name == "Save.CloseSave";
 
 	if (!ReadOnly)
 	{
@@ -468,7 +441,7 @@ void EditorWindow::Log(std::string const& Text) noexcept
 		FileSystem::create_directories(FileIO::NativePath(Preferences.CacheFolder / L"Logs"));
 		GameProcess::EnsureWritesAllowed();
 		std::ofstream Stream(FileIO::NativePath(Preferences.CacheFolder / L"Logs/editor.log"),
-							 std::ios::app | std::ios::binary);
+			std::ios::app | std::ios::binary);
 		Stream << TextUtils::Timestamp() << " " << Text << '\n';
 	}
 	catch (...)
@@ -536,6 +509,7 @@ void EditorWindow::RunButtonAction(std::function<void()> const& Action, bool Rea
 std::vector<size_t> EditorWindow::SelectedIndices(ListView const& List) const
 {
 	std::vector<size_t> Result;
+
 	if (!List)
 	{
 		return Result;
@@ -544,11 +518,11 @@ std::vector<size_t> EditorWindow::SelectedIndices(ListView const& List) const
 	for (winrt::Windows::Foundation::IInspectable const& Item : List.SelectedItems())
 	{
 		uint32_t Index{};
+
 		if (List.Items().IndexOf(Item, Index))
 		{
 			Result.push_back(Index);
 		}
-
 	}
 
 	return Result;
@@ -584,6 +558,7 @@ void EditorWindow::OnWriteStateTimerTick()
 
 	bool Running = GameProcess::IsRunning();
 	std::erase_if(WriteControls, IsWriteControlExpired);
+
 	if (Running == WasGameRunning)
 	{
 		return;
@@ -595,7 +570,6 @@ void EditorWindow::OnWriteStateTimerTick()
 		{
 			Button.IsEnabled(!Running);
 		}
-
 	}
 
 	for (EditorWindow::ParameterBinding const& Binding : ParameterBindings)
@@ -606,8 +580,8 @@ void EditorWindow::OnWriteStateTimerTick()
 	if (CurrentPage == 0 && CurrentVehicleTab == 1 && SelectedXmlNode && XmlValue)
 	{
 		XmlValue.IsReadOnly(Running ||
-							VehicleWorkspace::IsReadOnly(VehicleWorkspace::Resolve(
-								VehicleData.Document(ActiveDocument).Current, SelectedXmlAddress)));
+			VehicleWorkspace::IsReadOnly(
+				VehicleWorkspace::Resolve(VehicleData.Document(ActiveDocument).Current, SelectedXmlAddress)));
 	}
 
 	if (ArmorVisible() && ArmorThickness && ArmorMaterials)
@@ -623,10 +597,10 @@ void EditorWindow::OnWriteStateTimerTick()
 }
 
 void EditorWindow::ReportCatalogScan(std::shared_ptr<EditorWindow> const& Lifetime,
-									 winrt::Microsoft::UI::Dispatching::DispatcherQueue const& Queue,
-									 winrt::hstring const& LoadingCaption,
-									 std::chrono::steady_clock::time_point& LastReport,
-									 std::string const& Detail)
+	winrt::Microsoft::UI::Dispatching::DispatcherQueue const& Queue,
+	winrt::hstring const& LoadingCaption,
+	std::chrono::steady_clock::time_point& LastReport,
+	std::string const& Detail)
 {
 	if (CancelWork)
 	{
@@ -646,6 +620,7 @@ void EditorWindow::ReportCatalogScan(std::shared_ptr<EditorWindow> const& Lifeti
 IAsyncAction EditorWindow::ScanGame()
 {
 	std::shared_ptr<EditorWindow> Lifetime = shared_from_this();
+
 	if (Working)
 	{
 		co_return;
@@ -654,6 +629,7 @@ IAsyncAction EditorWindow::ScanGame()
 	try
 	{
 		RequireTextEdits();
+
 		if (!XmlDrafts.empty())
 		{
 			throw std::runtime_error(UiText::String(Tr("Xml.ApplyBeforeReload")));
@@ -661,6 +637,7 @@ IAsyncAction EditorWindow::ScanGame()
 
 		DeactivateArmor();
 		FileSystem::path Path = FileSystem::path(GamePath.Text().c_str());
+
 		if (!FileSystem::is_regular_file(Path / L"paths.xml"))
 		{
 			throw std::runtime_error(UiText::String(Tr("Vehicle.InvalidGame")));
@@ -684,8 +661,12 @@ IAsyncAction EditorWindow::ScanGame()
 			std::chrono::steady_clock::time_point LastReport = std::chrono::steady_clock::now();
 
 			Loaded->Scan(Path,
-						 std::bind_front(&EditorWindow::ReportCatalogScan, this, std::cref(Lifetime),
-										 std::cref(Queue), std::cref(LoadingCaption), std::ref(LastReport)));
+				std::bind_front(&EditorWindow::ReportCatalogScan,
+					this,
+					std::cref(Lifetime),
+					std::cref(Queue),
+					std::cref(LoadingCaption),
+					std::ref(LastReport)));
 
 			LoadedCrew.Scan(*Loaded);
 			DataSection Paths = DataSection::Parse(FileIO::Read(Path / L"paths.xml"));
@@ -701,9 +682,7 @@ IAsyncAction EditorWindow::ScanGame()
 							FileSystem::absolute(Path / TextUtils::Wide(Entry.Value)).lexically_normal();
 						break;
 					}
-
 				}
-
 			}
 
 			if (Overrides.empty())
@@ -713,6 +692,7 @@ IAsyncAction EditorWindow::ScanGame()
 
 			FileSystem::path Relative =
 				Overrides.lexically_relative(FileSystem::absolute(Path).lexically_normal());
+
 			if (Relative.empty() || Relative.is_absolute() || *Relative.begin() == L"..")
 			{
 				throw std::runtime_error(
@@ -720,17 +700,15 @@ IAsyncAction EditorWindow::ScanGame()
 			}
 
 			std::string RootName = TextUtils::Lower(FileIO::PathUtf8(Loaded->GetResources().GetGameRoot()));
-			FileSystem::path Cache =
-				CacheFolder /
+			FileSystem::path Cache = CacheFolder /
 				TextUtils::Wide("workspace-" +
-								std::to_string(BinaryData::Crc32(Bytes(RootName.begin(), RootName.end()))) +
-								".ohcache");
+					std::to_string(BinaryData::Crc32(Bytes(RootName.begin(), RootName.end()))) + ".ohcache");
 			LoadedData.Open(*Loaded, NativeDefaults.get(), Cache, Overrides);
+
 			if (CancelWork)
 			{
 				throw std::runtime_error("Loading cancelled");
 			}
-
 		}
 		catch (...)
 		{
@@ -738,6 +716,7 @@ IAsyncAction EditorWindow::ScanGame()
 		}
 
 		co_await UiThread;
+
 		if (Failure)
 		{
 			std::rethrow_exception(Failure);
@@ -752,6 +731,7 @@ IAsyncAction EditorWindow::ScanGame()
 		ActiveVehicle = SIZE_MAX;
 		ActiveDocument.clear();
 		ResetPageCache();
+
 		if (!GameProcess::IsRunning())
 		{
 			Preferences.Save();
@@ -759,8 +739,9 @@ IAsyncAction EditorWindow::ScanGame()
 
 		ShowPage(0);
 		SetWorking(false);
-		SetStatus(UiText::HString(std::to_string(GameCatalog.GetVehicles().size())) +
-				  Tr("Vehicle.LoadedCount"));
+		SetStatus(
+			UiText::HString(std::to_string(GameCatalog.GetVehicles().size())) + Tr("Vehicle.LoadedCount"));
+
 		if (GameProcess::IsRunning())
 		{
 			SetStatus(Tr("Game.ReadOnly"));
@@ -770,7 +751,6 @@ IAsyncAction EditorWindow::ScanGame()
 		{
 			RequestClose();
 		}
-
 	}
 	catch (...)
 	{
@@ -784,7 +764,6 @@ IAsyncAction EditorWindow::ScanGame()
 		{
 			Run(RethrowCurrentException);
 		}
-
 	}
 }
 
@@ -802,14 +781,18 @@ fire_and_forget EditorWindow::ApplyVehicleChanges()
 void EditorWindow::ExportChanges(bool Selected)
 {
 	RequireTextEdits();
+
 	if (GameCatalog.GetVehicles().empty() || (Selected && ActiveVehicle >= GameCatalog.GetVehicles().size()))
 	{
 		throw std::runtime_error(UiText::String(Tr("Vehicle.SelectFirst")));
 	}
 
-	FileSystem::path Path =
-		UiFiles::PickFile(Window, true, L"OffHanger vehicle changes", L"*.ohvehicles",
-						  Selected ? L"selected.ohvehicles" : L"modified-vehicles.ohvehicles");
+	FileSystem::path Path = UiFiles::PickFile(Window,
+		true,
+		L"OffHanger vehicle changes",
+		L"*.ohvehicles",
+		Selected ? L"selected.ohvehicles" : L"modified-vehicles.ohvehicles");
+
 	if (Path.empty())
 	{
 		return;
@@ -822,6 +805,7 @@ void EditorWindow::ExportChanges(bool Selected)
 void EditorWindow::ImportChanges(bool Selected)
 {
 	RequireTextEdits();
+
 	if (GameCatalog.GetVehicles().empty() || (Selected && ActiveVehicle >= GameCatalog.GetVehicles().size()))
 	{
 		throw std::runtime_error(UiText::String(Tr("Vehicle.SelectFirst")));
@@ -833,6 +817,7 @@ void EditorWindow::ImportChanges(bool Selected)
 	}
 
 	FileSystem::path Path = UiFiles::PickFile(Window, false, L"OffHanger vehicle changes", L"*.ohvehicles");
+
 	if (Path.empty())
 	{
 		return;
@@ -856,6 +841,7 @@ fire_and_forget EditorWindow::ResetCurrentVehicle()
 	try
 	{
 		RequireTextEdits();
+
 		if (ActiveVehicle >= GameCatalog.GetVehicles().size())
 		{
 			co_return;
@@ -874,4 +860,42 @@ fire_and_forget EditorWindow::ResetCurrentVehicle()
 	{
 		Run(RethrowCurrentException);
 	}
+}
+
+void EditorWindow::Initialize()
+{
+	Performance.SetEnabled(Preferences.ProfileUi);
+	WasGameRunning = GameProcess::IsRunning();
+	ParameterRules =
+		std::make_unique<ParameterDefinitions>(UiFiles::ApplicationFolder() / L"Config/parameters.yaml");
+	Window = Xaml::Window();
+	Window.Title(Tr("Editor.Name"));
+	Window.AppWindow().Resize({1540, 980});
+	BuildShell();
+
+	Window.AppWindow().Closing(std::bind(&EditorWindow::OnAppWindowClosing, this, std::placeholders::_2));
+
+	Window.Closed(std::bind(&EditorWindow::OnEditorWindowClosed, this));
+
+	Window.Activate();
+	WriteStateTimer = Xaml::DispatcherTimer();
+	WriteStateTimer.Interval(std::chrono::seconds(1));
+
+	WriteStateTimer.Tick(std::bind(&EditorWindow::OnWriteStateTimerTick, this));
+
+	WriteStateTimer.Start();
+	EditTimer = Xaml::DispatcherTimer();
+	EditTimer.Interval(std::chrono::milliseconds(250));
+
+	EditTimer.Tick(std::bind(&EditorWindow::OnEditTimerTick, this));
+
+	EditTimer.Start();
+
+	if (WasGameRunning)
+	{
+		SetStatus(Tr("Game.ReadOnly"));
+	}
+
+	Log("Main window ready");
+	RestoreSession();
 }

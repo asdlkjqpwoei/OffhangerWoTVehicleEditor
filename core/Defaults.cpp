@@ -24,6 +24,7 @@ DefaultResources::DefaultResources(FileSystem::path const& Folder)
 	{
 		YAML::Node Manifest = YamlFile::Read(Metadata);
 		std::string Format = Manifest["format"].as<std::string>();
+
 		if ((Format != "OffHangarStudio.Defaults" && Format != "OffHanger.Defaults") ||
 			(Manifest["schema"].as<int>() != 1 && Manifest["schema"].as<int>() != 2) ||
 			Manifest["archive"].as<std::string>() != FileIO::PathUtf8(Path.filename()))
@@ -48,7 +49,6 @@ DefaultResources::DefaultResources(FileSystem::path const& Folder)
 		{
 			throw std::runtime_error("Duplicate original-client definition: " + Entry.Name);
 		}
-
 	}
 
 	if (Definitions.empty())
@@ -58,7 +58,7 @@ DefaultResources::DefaultResources(FileSystem::path const& Folder)
 
 	if (!LegacyFolder && Path.filename() == L"script.pkg" &&
 		(Count() < 50 || !Contains("scripts/item_defs/vehicles/ussr/list.xml") ||
-		 !Contains("scripts/item_defs/vehicles/usa/list.xml")))
+			!Contains("scripts/item_defs/vehicles/usa/list.xml")))
 	{
 		throw std::runtime_error("The baseline must be a complete original client scripts archive");
 	}
@@ -68,6 +68,7 @@ void DefaultResources::Install(FileSystem::path const& Source, FileSystem::path 
 {
 	GameProcess::EnsureWritesAllowed();
 	DefaultResources Candidate(Source);
+
 	if (Candidate.Count() < 50 || !Candidate.Contains("scripts/item_defs/vehicles/ussr/list.xml") ||
 		!Candidate.Contains("scripts/item_defs/vehicles/usa/list.xml"))
 	{
@@ -119,6 +120,7 @@ std::optional<DataSection> DefaultResources::Load(std::string const& ResourcePat
 
 	decltype(Definitions)::const_iterator Found =
 		Definitions.find(FileIO::NormalizeResourcePath(ResourcePath));
+
 	if (Found == Definitions.end())
 	{
 		return {};

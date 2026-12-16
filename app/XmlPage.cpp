@@ -31,6 +31,7 @@ void EditorWindow::ApplyXml()
 			VehicleValue Field = Draft.Field;
 			Field.Address =
 				VehicleWorkspace::Locate(VehicleData.Document(ActiveDocument).Current, Draft.Names);
+
 			if (VehicleWorkspace::Resolve(VehicleData.Document(ActiveDocument).Current, Field.Address)
 					.Value != Draft.Before)
 			{
@@ -39,7 +40,6 @@ void EditorWindow::ApplyXml()
 
 			Changes.push_back(std::move(Field));
 		}
-
 	}
 
 	VehicleData.EditBatch(Vehicle, Changes);
@@ -67,7 +67,6 @@ Grid EditorWindow::BuildXmlPage()
 			VehicleDocuments.push_back(Scope.Path);
 			DocumentList.Items().Append(box_value(UiText::HString(Scope.Path)));
 		}
-
 	}
 
 	Grid::SetRow(DocumentList, 1);
@@ -122,6 +121,7 @@ void EditorWindow::ExpandSelectedXmlNode(Controls::TreeViewExpandingEventArgs co
 {
 	Controls::TreeViewNode Parent = Event.Node();
 	NodeAddress Address = TreeAddresses.at(get_abi(Parent));
+
 	if (Parent.HasUnrealizedChildren())
 	{
 		ExpandXml(Parent, Address);
@@ -143,8 +143,8 @@ void EditorWindow::ExpandXml(TreeViewNode const& Parent, NodeAddress const& Addr
 	Parent.HasUnrealizedChildren(false);
 }
 
-bool EditorWindow::IsXmlDraftForDocument(std::string const& Document,
-										 std::pair<std::string const, XmlPending> const& Pair)
+bool EditorWindow::IsXmlDraftForDocument(
+	std::string const& Document, std::pair<std::string const, XmlPending> const& Pair)
 {
 	return Pair.second.Field.Document == Document;
 }
@@ -185,8 +185,8 @@ void EditorWindow::OnXmlTextChanged()
 	}
 	else
 	{
-		VehicleValue Field{ActiveDocument,	  VehicleWorkspace::Display(Names), Text, "", "",
-						   SelectedXmlAddress};
+		VehicleValue Field{
+			ActiveDocument, VehicleWorkspace::Display(Names), Text, "", "", SelectedXmlAddress};
 
 		if (!XmlDrafts.contains(Key))
 		{
@@ -196,7 +196,6 @@ void EditorWindow::OnXmlTextChanged()
 		{
 			XmlDrafts[Key].Field.Value = Text;
 		}
-
 	}
 
 	SelectedXmlNode.Content(box_value(UiText::HString(Node.Name + " = " + Text.substr(0, 100))));
@@ -223,7 +222,6 @@ void EditorWindow::RefreshXmlTree()
 			ExpandXml(Node, Scope.Root);
 			Node.IsExpanded(true);
 		}
-
 	}
 
 	UpdatingXml = false;
@@ -240,8 +238,8 @@ fire_and_forget EditorWindow::ResetXml()
 			co_return;
 		}
 
-		if (!(co_await Confirm(Tr("Xml.Reset"),
-							   Tr("Xml.ResetWarning") + L"\n" + UiText::HString(ActiveDocument))))
+		if (!(co_await Confirm(
+				Tr("Xml.Reset"), Tr("Xml.ResetWarning") + L"\n" + UiText::HString(ActiveDocument))))
 		{
 			co_return;
 		}
@@ -257,8 +255,8 @@ fire_and_forget EditorWindow::ResetXml()
 	}
 }
 
-void EditorWindow::SelectInvokedXmlNode(Controls::TreeView const& Sender,
-										Controls::TreeViewItemInvokedEventArgs const& Event)
+void EditorWindow::SelectInvokedXmlNode(
+	Controls::TreeView const& Sender, Controls::TreeViewItemInvokedEventArgs const& Event)
 {
 	if (Controls::TreeViewNode Node = Event.InvokedItem().try_as<TreeViewNode>())
 	{

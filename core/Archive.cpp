@@ -5,6 +5,7 @@
 static Bytes Range(FileSystem::path const& P, uint64_t Offset, size_t Length)
 {
 	uintmax_t Size = FileSystem::file_size(P);
+
 	if (Offset > Size || Length > Size - Offset || Length > 128u * 1024u * 1024u)
 	{
 		throw std::runtime_error("Invalid ZIP range");
@@ -13,6 +14,7 @@ static Bytes Range(FileSystem::path const& P, uint64_t Offset, size_t Length)
 	std::ifstream F(FileIO::NativePath(P), std::ios::binary);
 	F.seekg(Offset);
 	Bytes Result(Length);
+
 	if (Length && !F.read(reinterpret_cast<char*>(Result.data()), Length))
 	{
 		throw std::runtime_error("Cannot read ZIP");
@@ -25,6 +27,7 @@ Archive::Archive(FileSystem::path P, std::function<bool(std::string const&)> Fil
 	: SourcePath(std::move(P))
 {
 	uintmax_t Size = FileSystem::file_size(SourcePath);
+
 	if (Size < 22)
 	{
 		throw std::runtime_error("Truncated ZIP archive");
@@ -35,7 +38,7 @@ Archive::Archive(FileSystem::path P, std::function<bool(std::string const&)> Fil
 	size_t End = Tail.size() - 22;
 
 	while (BinaryData::U32(Tail, End) != 0x06054b50u ||
-		   End + 22 + BinaryData::U16(Tail, End + 20) != Tail.size())
+		End + 22 + BinaryData::U16(Tail, End + 20) != Tail.size())
 	{
 		if (!End)
 		{
@@ -47,6 +50,7 @@ Archive::Archive(FileSystem::path P, std::function<bool(std::string const&)> Fil
 
 	uint64_t Count = BinaryData::U16(Tail, End + 10), Bytes = BinaryData::U32(Tail, End + 12),
 			 Offset = BinaryData::U32(Tail, End + 16);
+
 	if (BinaryData::U16(Tail, End + 4) || BinaryData::U16(Tail, End + 6))
 	{
 		throw std::runtime_error("Multi-volume ZIP is unsupported");
@@ -55,18 +59,21 @@ Archive::Archive(FileSystem::path P, std::function<bool(std::string const&)> Fil
 	if (Count == 65535 || Bytes == 0xffffffffu || Offset == 0xffffffffu)
 	{
 		unsigned long long Eocd = Size - Length + End;
+
 		if (Eocd < 20)
 		{
 			throw std::runtime_error("Invalid ZIP64 locator");
 		}
 
 		::Bytes Loc = Range(SourcePath, Eocd - 20, 20);
+
 		if (BinaryData::U32(Loc, 0) != 0x07064b50u)
 		{
 			throw std::runtime_error("ZIP64 locator missing");
 		}
 
 		::Bytes Z = Range(SourcePath, BinaryData::U64(Loc, 8), 56);
+
 		if (BinaryData::U32(Z, 0) != 0x06064b50u)
 		{
 			throw std::runtime_error("ZIP64 directory missing");
@@ -94,6 +101,7 @@ Archive::Archive(FileSystem::path P, std::function<bool(std::string const&)> Fil
 
 		uint16_t Names = BinaryData::U16(Directory, Pos + 28), Extra = BinaryData::U16(Directory, Pos + 30),
 				 Comment = BinaryData::U16(Directory, Pos + 32);
+
 		if (Pos + 46ull + Names + Extra + Comment > Directory.size())
 		{
 			throw std::runtime_error("Truncated ZIP entry");
@@ -113,6 +121,7 @@ Archive::Archive(FileSystem::path P, std::function<bool(std::string const&)> Fil
 		{
 			uint16_t Id = BinaryData::U16(Directory, X), Len = BinaryData::U16(Directory, X + 2);
 			X += 4;
+
 			if (X + Len > Xend)
 			{
 				throw std::runtime_error("Invalid ZIP extra data");
@@ -138,7 +147,6 @@ Archive::Archive(FileSystem::path P, std::function<bool(std::string const&)> Fil
 				{
 					Entry.Offset = BinaryData::U64(Directory, Z);
 				}
-
 			}
 
 			X += Len;
@@ -166,14 +174,15 @@ Bytes Archive::Read(ZipEntry const& Entry) const
 	}
 
 	Bytes Header = Range(SourcePath, Entry.Offset, 30);
+
 	if (BinaryData::U32(Header, 0) != 0x04034b50u)
 	{
 		throw std::runtime_error("ZIP local header missing");
 	}
 
-	Bytes Compressed =
-		Range(SourcePath, Entry.Offset + 30 + BinaryData::U16(Header, 26) + BinaryData::U16(Header, 28),
-			  size_t(Entry.Compressed));
+	Bytes Compressed = Range(SourcePath,
+		Entry.Offset + 30 + BinaryData::U16(Header, 26) + BinaryData::U16(Header, 28),
+		size_t(Entry.Compressed));
 	Bytes Data;
 
 	if (Entry.Method == 0)
@@ -185,11 +194,11 @@ Bytes Archive::Read(ZipEntry const& Entry) const
 		Data.resize(size_t(Entry.Size));
 		size_t N =
 			tinfl_decompress_mem_to_mem(Data.data(), Data.size(), Compressed.data(), Compressed.size(), 0);
+
 		if (N != Data.size())
 		{
 			throw std::runtime_error("ZIP decompression failed: " + Entry.Name);
 		}
-
 	}
 	else
 	{

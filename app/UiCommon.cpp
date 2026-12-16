@@ -21,19 +21,20 @@ namespace
 	// ListView creates and recycles only the containers near the viewport.
 	struct ListText : implements<ListText, winrt::Windows::Foundation::IStringable>
 	{
-		hstring Text;
+			hstring Text;
 
-		explicit ListText(hstring Value) : Text(std::move(Value)) {}
+			explicit ListText(hstring Value) : Text(std::move(Value)) {}
 
-		hstring ToString() const { return Text; }
+			hstring ToString() const { return Text; }
 	};
 } // namespace
 
-static Controls::Grid AddFilterChoices(Controls::Grid const& Page,
-									   std::initializer_list<Controls::ComboBox> Items, int Row)
+static Controls::Grid AddFilterChoices(
+	Controls::Grid const& Page, std::initializer_list<Controls::ComboBox> Items, int Row)
 {
 	Controls::Grid Choices = UiLayout::Columns({});
 	Choices.RowSpacing(10);
+
 	for (Controls::ComboBox const& Item : Items)
 	{
 		Choices.Children().Append(Item);
@@ -55,8 +56,8 @@ static void ResizeFilterChoices(IInspectable const& Sender, Xaml::SizeChangedEve
 	UiLayout::ArrangeGridColumns(Sender.as<Controls::Grid>(), Event.NewSize().Width >= 760 ? 5 : 3);
 }
 
-static void UpdateListContainer(Controls::ListViewBase const&,
-								Controls::ContainerContentChangingEventArgs const& Event)
+static void UpdateListContainer(
+	Controls::ListViewBase const&, Controls::ContainerContentChangingEventArgs const& Event)
 {
 	if (Event.InRecycleQueue())
 	{
@@ -65,6 +66,7 @@ static void UpdateListContainer(Controls::ListViewBase const&,
 
 	winrt::Windows::Foundation::IStringable Item =
 		Event.Item().try_as<winrt::Windows::Foundation::IStringable>();
+
 	if (!Item)
 	{
 		return;
@@ -81,6 +83,7 @@ FileSystem::path UiFiles::ApplicationFolder()
 {
 	wchar_t Buffer[32768];
 	DWORD Length = GetModuleFileNameW(nullptr, Buffer, DWORD(std::size(Buffer)));
+
 	if (!Length || Length >= std::size(Buffer))
 	{
 		throw std::runtime_error("Cannot locate the application folder");
@@ -106,7 +109,6 @@ FileSystem::path UiFiles::SavePathInFolder(FileSystem::path const& Folder)
 		{
 			return Folder / Name;
 		}
-
 	}
 
 	throw std::runtime_error("The selected folder contains neither account.dat nor garage_state.json");
@@ -119,20 +121,24 @@ HWND UiFiles::NativeWindow(Xaml::Window const& Window)
 	return Handle;
 }
 
-FileSystem::path UiFiles::PickFile(Xaml::Window const& Window, bool Save, wchar_t const* FilterName,
-								   wchar_t const* Pattern, wchar_t const* DefaultName, bool Folder)
+FileSystem::path UiFiles::PickFile(Xaml::Window const& Window,
+	bool Save,
+	wchar_t const* FilterName,
+	wchar_t const* Pattern,
+	wchar_t const* DefaultName,
+	bool Folder)
 {
 	com_ptr<IFileDialog> Dialog;
 
 	if (Save)
 	{
-		check_hresult(CoCreateInstance(CLSID_FileSaveDialog, nullptr, CLSCTX_INPROC_SERVER,
-									   IID_PPV_ARGS(Dialog.put())));
+		check_hresult(CoCreateInstance(
+			CLSID_FileSaveDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(Dialog.put())));
 	}
 	else
 	{
-		check_hresult(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER,
-									   IID_PPV_ARGS(Dialog.put())));
+		check_hresult(CoCreateInstance(
+			CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(Dialog.put())));
 	}
 
 	DWORD Options{};
@@ -151,17 +157,17 @@ FileSystem::path UiFiles::PickFile(Xaml::Window const& Window, bool Save, wchar_
 			if (Initial.has_parent_path() && FileSystem::is_directory(Initial.parent_path()))
 			{
 				com_ptr<IShellItem> InitialFolder;
-				check_hresult(SHCreateItemFromParsingName(Initial.parent_path().c_str(), nullptr,
-														  IID_PPV_ARGS(InitialFolder.put())));
+				check_hresult(SHCreateItemFromParsingName(
+					Initial.parent_path().c_str(), nullptr, IID_PPV_ARGS(InitialFolder.put())));
 				check_hresult(Dialog->SetDefaultFolder(InitialFolder.get()));
 			}
 
 			check_hresult(Dialog->SetFileName(Initial.filename().c_str()));
 		}
-
 	}
 
 	HRESULT Result = Dialog->Show(UiFiles::NativeWindow(Window));
+
 	if (Result == HRESULT_FROM_WIN32(ERROR_CANCELLED))
 	{
 		return {};
@@ -187,12 +193,13 @@ void Settings::Load()
 	for (YAML::detail::iterator_value Entry : YamlFile::Read(DataFolder / L"Config/ui.yaml")["strings"])
 	{
 		UiStrings.emplace(Entry.first.as<std::string>(),
-						  std::array<hstring, 2>{UiText::HString(Entry.second["zh"].as<std::string>()),
-												 UiText::HString(Entry.second["en"].as<std::string>())});
+			std::array<hstring, 2>{UiText::HString(Entry.second["zh"].as<std::string>()),
+				UiText::HString(Entry.second["en"].as<std::string>())});
 	}
 
 	Chinese = PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_CHINESE;
 	FileSystem::path Path = DataFolder / L"settings.yaml";
+
 	if (!FileSystem::is_regular_file(Path))
 	{
 		return;
@@ -217,6 +224,7 @@ void Settings::Save() const
 	Data["accent"] = Accent;
 	Data["game"] = FileIO::PathUtf8(GameFolder);
 	Data["last_save"] = FileIO::PathUtf8(LastSave);
+
 	if (ProfileUi)
 	{
 		Data["profile_ui"] = true;
@@ -244,8 +252,8 @@ UiPerformance::Scope::~Scope()
 	double Elapsed =
 		std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - Started).count();
 	PROCESS_MEMORY_COUNTERS_EX Memory{};
-	K32GetProcessMemoryInfo(GetCurrentProcess(), reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&Memory),
-							sizeof(Memory));
+	K32GetProcessMemoryInfo(
+		GetCurrentProcess(), reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&Memory), sizeof(Memory));
 
 	try
 	{
@@ -253,7 +261,6 @@ UiPerformance::Scope::~Scope()
 		{
 			Owner->Entries.push_back({std::move(Name), std::move(Detail), Elapsed, Memory.PrivateUsage});
 		}
-
 	}
 	catch (...)
 	{
@@ -309,6 +316,7 @@ void UiPerformance::WatchRetired(Controls::Control const& Control)
 hstring UiText::Translate(bool Chinese, char const* Key)
 {
 	decltype(UiStrings)::iterator Item = UiStrings.find(Key);
+
 	if (Item == UiStrings.end())
 	{
 		throw std::runtime_error(std::string("Missing UI YAML key: ") + Key);
@@ -332,6 +340,7 @@ int64_t UiText::NonnegativeInteger(hstring const& Text)
 	std::string Value = TextUtils::Trim(UiText::String(Text));
 	size_t End{};
 	long long Result = std::stoll(Value, &End);
+
 	if (End != Value.size() || Result < 0)
 	{
 		throw std::runtime_error("Enter a nonnegative integer");
@@ -423,6 +432,7 @@ Controls::ComboBox UiLayout::Combo(std::vector<hstring> const& Items, int Select
 {
 	Controls::ComboBox Result;
 	Result.HorizontalAlignment(Xaml::HorizontalAlignment::Stretch);
+
 	for (winrt::hstring const& Item : Items)
 	{
 		Result.Items().Append(box_value(Item));
@@ -471,10 +481,9 @@ void UiLayout::SetListRows(Controls::ListView const& List, std::vector<hstring> 
 {
 	if (!List.ItemTemplate())
 	{
-		static Xaml::DataTemplate Template =
-			Xaml::Markup::XamlReader::Load(
-				LR"(<DataTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"><TextBlock /></DataTemplate>)")
-				.as<Xaml::DataTemplate>();
+		static Xaml::DataTemplate Template = Xaml::Markup::XamlReader::Load(
+			LR"(<DataTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"><TextBlock /></DataTemplate>)")
+												 .as<Xaml::DataTemplate>();
 		List.ItemTemplate(Template);
 
 		List.ContainerContentChanging(UpdateListContainer);
@@ -482,6 +491,7 @@ void UiLayout::SetListRows(Controls::ListView const& List, std::vector<hstring> 
 
 	std::vector<IInspectable> Items;
 	Items.reserve(Rows.size());
+
 	for (winrt::hstring const& Text : Rows)
 	{
 		Items.push_back(make<ListText>(Text));
@@ -490,37 +500,52 @@ void UiLayout::SetListRows(Controls::ListView const& List, std::vector<hstring> 
 	List.ItemsSource(single_threaded_observable_vector<IInspectable>(std::move(Items)));
 }
 
-Controls::Grid VehicleFilterControls::Build(bool Chinese, VehicleFilterControls& Filters,
-											std::function<void()> Changed, bool Sidebar)
+Controls::Grid VehicleFilterControls::Build(
+	bool Chinese, VehicleFilterControls& Filters, std::function<void()> Changed, bool Sidebar)
 {
 	Controls::Grid Page =
-		UiLayout::Rows(Sidebar ? std::initializer_list<Xaml::GridLength>{UiLayout::Auto(), UiLayout::Auto(),
-																		 UiLayout::Auto(), UiLayout::Auto()}
+		UiLayout::Rows(Sidebar ? std::initializer_list<Xaml::GridLength>{UiLayout::Auto(),
+									 UiLayout::Auto(),
+									 UiLayout::Auto(),
+									 UiLayout::Auto()}
 							   : std::initializer_list<Xaml::GridLength>{UiLayout::Auto(), UiLayout::Auto()});
 	Filters.Search = Controls::TextBox();
 	Filters.Search.PlaceholderText(UiText::Translate(Chinese, "Vehicle.Search"));
 	Page.Children().Append(Filters.Search);
-	Filters.Nation =
-		UiLayout::Combo({UiText::Translate(Chinese, "Filter.AllNations"), L"ussr", L"germany", L"usa",
-						 L"china", L"france", L"uk", L"japan", L"czech", L"sweden", L"poland", L"italy"});
+	Filters.Nation = UiLayout::Combo({UiText::Translate(Chinese, "Filter.AllNations"),
+		L"ussr",
+		L"germany",
+		L"usa",
+		L"china",
+		L"france",
+		L"uk",
+		L"japan",
+		L"czech",
+		L"sweden",
+		L"poland",
+		L"italy"});
 	std::vector<winrt::hstring> Tiers{UiText::Translate(Chinese, "Filter.AllTiers")};
+
 	for (int Tier = 1; Tier <= 11; ++Tier)
 	{
 		Tiers.push_back(UiText::HString(std::to_string(Tier)));
 	}
 
 	Filters.Tier = UiLayout::Combo(Tiers);
-	Filters.Class = UiLayout::Combo(
-		{UiText::Translate(Chinese, "Filter.AllClasses"), UiText::Translate(Chinese, "Filter.Light"),
-		 UiText::Translate(Chinese, "Filter.Medium"), UiText::Translate(Chinese, "Filter.Heavy"),
-		 UiText::Translate(Chinese, "Filter.Td"), UiText::Translate(Chinese, "Filter.Spg")});
-	Filters.Kind = UiLayout::Combo(
-		{UiText::Translate(Chinese, "Filter.Regular"), UiText::Translate(Chinese, "Filter.Gold"),
-		 UiText::Translate(Chinese, "Filter.Silver"), UiText::Translate(Chinese, "Filter.Reward"),
-		 UiText::Translate(Chinese, "Filter.Unavailable")});
+	Filters.Class = UiLayout::Combo({UiText::Translate(Chinese, "Filter.AllClasses"),
+		UiText::Translate(Chinese, "Filter.Light"),
+		UiText::Translate(Chinese, "Filter.Medium"),
+		UiText::Translate(Chinese, "Filter.Heavy"),
+		UiText::Translate(Chinese, "Filter.Td"),
+		UiText::Translate(Chinese, "Filter.Spg")});
+	Filters.Kind = UiLayout::Combo({UiText::Translate(Chinese, "Filter.Regular"),
+		UiText::Translate(Chinese, "Filter.Gold"),
+		UiText::Translate(Chinese, "Filter.Silver"),
+		UiText::Translate(Chinese, "Filter.Reward"),
+		UiText::Translate(Chinese, "Filter.Unavailable")});
 	Filters.Sort = UiLayout::Combo({UiText::Translate(Chinese, "Filter.Name"),
-									UiText::Translate(Chinese, "Filter.TierAscending"),
-									UiText::Translate(Chinese, "Filter.TierDescending")});
+		UiText::Translate(Chinese, "Filter.TierAscending"),
+		UiText::Translate(Chinese, "Filter.TierDescending")});
 
 	if (Sidebar)
 	{
@@ -538,8 +563,9 @@ Controls::Grid VehicleFilterControls::Build(bool Chinese, VehicleFilterControls&
 	}
 
 	Filters.Search.TextChanged(std::bind(Changed));
+
 	for (Controls::ComboBox const& Filter :
-		 {Filters.Nation, Filters.Tier, Filters.Class, Filters.Kind, Filters.Sort})
+		{Filters.Nation, Filters.Tier, Filters.Class, Filters.Kind, Filters.Sort})
 	{
 		Filter.SelectionChanged(std::bind(Changed));
 	}
@@ -551,9 +577,9 @@ VehicleFilter VehicleFilterControls::Read(VehicleFilterControls const& Filters)
 {
 	static char const* Kinds[] = {"", "gold", "silver", "reward", "unavailable"};
 	return {TextUtils::Lower(UiText::String(Filters.Search.Text())),
-			Kinds[std::clamp(Filters.Kind.SelectedIndex(), 0, 4)],
-			Filters.Nation.SelectedIndex() - 1,
-			std::max(0, Filters.Tier.SelectedIndex()),
-			std::max(0, Filters.Class.SelectedIndex()),
-			std::max(0, Filters.Sort.SelectedIndex())};
+		Kinds[std::clamp(Filters.Kind.SelectedIndex(), 0, 4)],
+		Filters.Nation.SelectedIndex() - 1,
+		std::max(0, Filters.Tier.SelectedIndex()),
+		std::max(0, Filters.Class.SelectedIndex()),
+		std::max(0, Filters.Sort.SelectedIndex())};
 }

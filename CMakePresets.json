@@ -52,7 +52,11 @@
 			"configurePreset": "vs2026",
 			"configuration": "Release",
 			"output": {
-				"outputOnFailure": true
+				"outputOnFailure": true,
+				"outputJUnitFile": "${sourceDir}/build/Test-Release.xml"
+			},
+			"execution": {
+				"noTestsAction": "error"
 			}
 		},
 		{
@@ -60,7 +64,11 @@
 			"configurePreset": "vs2026",
 			"configuration": "Debug",
 			"output": {
-				"outputOnFailure": true
+				"outputOnFailure": true,
+				"outputJUnitFile": "${sourceDir}/build/Test-Debug.xml"
+			},
+			"execution": {
+				"noTestsAction": "error"
 			}
 		}
 	],

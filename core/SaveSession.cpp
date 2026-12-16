@@ -4,6 +4,17 @@
 #include "VehicleParameters.h"
 #include <set>
 
+void SaveSession::Restore(Bytes const& State)
+{
+	Account.SetRoot(Account.IsLegacyJson() ? SaveJson::Read(State) : Pickle::Read(State));
+	Account.SetDirty(true);
+}
+
+Bytes SaveSession::Snapshot() const
+{
+	return Account.IsLegacyJson() ? SaveJson::Write(Account.GetRoot()) : Pickle::Write(Account.GetRoot());
+}
+
 void SaveSession::Close()
 {
 	Account = {};
@@ -21,6 +32,7 @@ void SaveSession::Open(FileSystem::path const& Path)
 void SaveSession::Execute(std::string /*Label*/, std::function<void(SaveGame&)> const& Command)
 {
 	GameProcess::EnsureWritesAllowed();
+
 	if (!Account.GetRoot())
 	{
 		throw std::runtime_error("Open an account save first");
@@ -32,6 +44,7 @@ void SaveSession::Execute(std::string /*Label*/, std::function<void(SaveGame&)> 
 	try
 	{
 		Command(Account);
+
 		if (Snapshot() == Before)
 		{
 			return;
@@ -51,8 +64,11 @@ void SaveSession::Execute(std::string /*Label*/, std::function<void(SaveGame&)> 
 
 SaveIssue SaveSession::DescribeDeletion(OwnedVehicle const& Owned, std::string Reason)
 {
-	SaveIssue Issue{Owned.InventoryId, Owned.Known ? Owned.Display + " · " + Owned.Name : Owned.Name,
-					std::move(Reason), Owned.TypeCd, Owned.InventoryKey};
+	SaveIssue Issue{Owned.InventoryId,
+		Owned.Known ? Owned.Display + " · " + Owned.Name : Owned.Name,
+		std::move(Reason),
+		Owned.TypeCd,
+		Owned.InventoryKey};
 
 	if (Owned.Record && Owned.Record->Kind == ValueKind::Dictionary)
 	{
@@ -62,6 +78,7 @@ SaveIssue SaveSession::DescribeDeletion(OwnedVehicle const& Owned, std::string R
 			const ValuePtr& Value = Pair.second;
 
 			std::string Preview = Value ? Value->Display() : "None";
+
 			if (Preview.size() > 240)
 			{
 				Preview = "text (" + std::to_string(Preview.size()) + " bytes)";
@@ -69,7 +86,6 @@ SaveIssue SaveSession::DescribeDeletion(OwnedVehicle const& Owned, std::string R
 
 			Issue.DataFields.push_back(Key->Display() + " = " + Preview);
 		}
-
 	}
 	else
 	{
@@ -84,9 +100,7 @@ SaveIssue SaveSession::DescribeDeletion(OwnedVehicle const& Owned, std::string R
 			{
 				Issue.CrewIds.push_back(Member->AsInt(-1));
 			}
-
 		}
-
 	}
 
 	return Issue;
@@ -105,6 +119,7 @@ std::string SaveSession::InvalidVehicleReason(OwnedVehicle const& Owned, Catalog
 	}
 
 	Vehicle const* Definition = Catalogue.ByCd(Owned.TypeCd);
+
 	if (!Definition)
 	{
 		return "missing_vehicle";
@@ -123,8 +138,8 @@ std::string SaveSession::InvalidVehicleReason(OwnedVehicle const& Owned, Catalog
 	return {};
 }
 
-std::vector<SaveIssue> SaveSession::PreviewCleanup(Catalog const& Catalog, CleanupKind Kind,
-												   ParameterDefinitions const& Rules) const
+std::vector<SaveIssue> SaveSession::PreviewCleanup(
+	Catalog const& Catalog, CleanupKind Kind, ParameterDefinitions const& Rules) const
 {
 	std::vector<SaveIssue> Result;
 	std::map<std::string, DataSection> Metadata;
@@ -153,26 +168,13 @@ std::vector<SaveIssue> SaveSession::PreviewCleanup(Catalog const& Catalog, Clean
 			{
 				Reason = "unavailable";
 			}
-
 		}
 
 		if (!Reason.empty())
 		{
 			Result.push_back(DescribeDeletion(Owned, Reason));
 		}
-
 	}
 
 	return Result;
-}
-
-void SaveSession::Restore(Bytes const& State)
-{
-	Account.SetRoot(Account.IsLegacyJson() ? SaveJson::Read(State) : Pickle::Read(State));
-	Account.SetDirty(true);
-}
-
-Bytes SaveSession::Snapshot() const
-{
-	return Account.IsLegacyJson() ? SaveJson::Write(Account.GetRoot()) : Pickle::Write(Account.GetRoot());
 }

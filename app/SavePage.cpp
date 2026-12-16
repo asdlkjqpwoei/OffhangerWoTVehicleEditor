@@ -14,8 +14,8 @@ using winrt::fire_and_forget;
 using winrt::hstring;
 using winrt::resume_background;
 
-static bool GarageEntryComesBefore(std::unordered_map<uint32_t, size_t> const& Ranks, OwnedVehicle const& A,
-								   OwnedVehicle const& B)
+static bool GarageEntryComesBefore(
+	std::unordered_map<uint32_t, size_t> const& Ranks, OwnedVehicle const& A, OwnedVehicle const& B)
 {
 	size_t RankA = Ranks.contains(A.TypeCd) ? Ranks.at(A.TypeCd) : SIZE_MAX;
 	size_t RankB = Ranks.contains(B.TypeCd) ? Ranks.at(B.TypeCd) : SIZE_MAX;
@@ -70,7 +70,6 @@ void EditorWindow::ActivateSaveTab(int Index)
 		{
 			Item.Content(BuildSaveFieldsTab());
 		}
-
 	}
 
 	if (!SaveTabDirty[Index])
@@ -106,6 +105,7 @@ void EditorWindow::ActivateSelectedSaveTab()
 void EditorWindow::ApplyAccountCurrency()
 {
 	std::map<std::string, int64_t> Values;
+
 	for (const std::pair<std::string const, Controls::TextBox>& Pair : CurrencyInputs)
 	{
 		const std::string& Key = Pair.first;
@@ -115,7 +115,6 @@ void EditorWindow::ApplyAccountCurrency()
 		{
 			Values[Key] = UiText::NonnegativeInteger(Input.Text());
 		}
-
 	}
 
 	SaveData.Execute("Edit account values", std::bind_front(WriteAccountCurrency, std::cref(Values)));
@@ -150,17 +149,17 @@ Grid EditorWindow::BuildSavePage()
 
 	struct CurrencyField
 	{
-		char const* Key;
-		char const* TextKey;
+			char const* Key;
+			char const* TextKey;
 	};
 
 	for (CurrencyField const& Field : {CurrencyField{"credits", "Save.Currency.credits"},
-									   {"gold", "Save.Currency.gold"},
-									   {"crystal", "Save.Currency.crystal"},
-									   {"freeXP", "Save.Currency.freeXP"},
-									   {"equipCoin", "Save.Currency.equipCoin"},
-									   {"bpcoin", "Save.Currency.bpcoin"},
-									   {"slots", "Save.Currency.slots"}})
+			 {"gold", "Save.Currency.gold"},
+			 {"crystal", "Save.Currency.crystal"},
+			 {"freeXP", "Save.Currency.freeXP"},
+			 {"equipCoin", "Save.Currency.equipCoin"},
+			 {"bpcoin", "Save.Currency.bpcoin"},
+			 {"slots", "Save.Currency.slots"}})
 	{
 		TextBox Input;
 		Input.Header(box_value(Tr(Field.TextKey)));
@@ -223,6 +222,7 @@ fire_and_forget EditorWindow::CloseSave()
 fire_and_forget EditorWindow::LoadSave(bool Locate)
 {
 	std::shared_ptr<EditorWindow> Lifetime = shared_from_this();
+
 	if (Working)
 	{
 		co_return;
@@ -231,14 +231,15 @@ fire_and_forget EditorWindow::LoadSave(bool Locate)
 	try
 	{
 		if (SaveData.GetAccount().IsDirty() &&
-			!(co_await Confirm(Tr("Save.UnsavedChanges"),
-							   Tr("Save.OpeningAFileDiscardsUnsavedChangesContinue"))))
+			!(co_await Confirm(
+				Tr("Save.UnsavedChanges"), Tr("Save.OpeningAFileDiscardsUnsavedChangesContinue"))))
 		{
 			co_return;
 		}
 
 		FileSystem::path Path = Locate ? UiFiles::DefaultSavePath()
 									   : UiFiles::PickFile(Window, false, L"Save folder", L"*", L"", true);
+
 		if (Path.empty())
 		{
 			co_return;
@@ -250,11 +251,11 @@ fire_and_forget EditorWindow::LoadSave(bool Locate)
 		}
 
 		co_await OpenSavePath(Path);
+
 		if (CloseRequested)
 		{
 			RequestClose();
 		}
-
 	}
 	catch (...)
 	{
@@ -280,8 +281,8 @@ void EditorWindow::RefreshSave()
 
 	SaveGame const& Save = SaveData.GetAccount();
 	SavePath.Text(Save.GetRoot()
-					  ? UiText::HString(FileIO::PathUtf8(Save.GetPath())) + (Save.IsDirty() ? L" *" : L"")
-					  : Tr("Save.NoSaveOpen"));
+			? UiText::HString(FileIO::PathUtf8(Save.GetPath())) + (Save.IsDirty() ? L" *" : L"")
+			: Tr("Save.NoSaveOpen"));
 
 	for (const std::pair<std::string const, Controls::TextBox>& Pair : CurrencyInputs)
 	{
@@ -289,8 +290,8 @@ void EditorWindow::RefreshSave()
 		const Controls::TextBox& Input = Pair.second;
 
 		Input.Text(UiText::HString(std::to_string(Save.Currency(Key))));
-		Input.IsEnabled(bool(Save.GetRoot()) &&
-						(!Save.IsLegacyJson() || (Key != "equipCoin" && Key != "bpcoin")));
+		Input.IsEnabled(
+			bool(Save.GetRoot()) && (!Save.IsLegacyJson() || (Key != "equipCoin" && Key != "bpcoin")));
 	}
 
 	// Hidden lists refresh later; their old selections must never target a new account or batch.
@@ -306,9 +307,7 @@ void EditorWindow::RefreshSave()
 			{
 				List.SelectedItems().Clear();
 			}
-
 		}
-
 	}
 
 	SaveTabDirty.fill(true);
@@ -322,11 +321,14 @@ void EditorWindow::WriteSave(bool SaveAs)
 		throw std::runtime_error("Open an account save first");
 	}
 
-	FileSystem::path Target =
-		SaveAs
-			? UiFiles::PickFile(Window, true, L"OffHangar account", L"*.dat;*.json",
-								SaveData.GetAccount().IsLegacyJson() ? L"garage_state.json" : L"account.dat")
-			: SaveData.GetAccount().GetPath();
+	FileSystem::path Target = SaveAs
+		? UiFiles::PickFile(Window,
+			  true,
+			  L"OffHangar account",
+			  L"*.dat;*.json",
+			  SaveData.GetAccount().IsLegacyJson() ? L"garage_state.json" : L"account.dat")
+		: SaveData.GetAccount().GetPath();
+
 	if (Target.empty())
 	{
 		return;
@@ -334,8 +336,8 @@ void EditorWindow::WriteSave(bool SaveAs)
 
 	FileSystem::path Backup = SaveData.GetAccount().Save(Target);
 	RefreshSave();
-	SetStatus(Tr("Save.SaveWritten") +
-			  (Backup.empty() ? L"" : L" · " + UiText::HString(FileIO::PathUtf8(Backup))));
+	SetStatus(
+		Tr("Save.SaveWritten") + (Backup.empty() ? L"" : L" · " + UiText::HString(FileIO::PathUtf8(Backup))));
 	Log("Saved account to " + FileIO::PathUtf8(Target));
 }
 
@@ -348,6 +350,7 @@ fire_and_forget EditorWindow::AddSelected()
 		std::vector<size_t> Rows = SelectedIndices(AddList);
 		std::vector<size_t> Vehicles;
 		std::set<uint32_t> Owned;
+
 		for (OwnedVehicle const& Item : SaveData.GetAccount().Inventory(GameCatalog))
 		{
 			Owned.insert(Item.TypeCd);
@@ -376,7 +379,7 @@ fire_and_forget EditorWindow::AddSelected()
 		if (Skipped)
 		{
 			Preview += UiText::String(Tr("Save.SkippedOwnedUnregisteredOrConflictingVehicles")) +
-					   std::to_string(Skipped) + "\n";
+				std::to_string(Skipped) + "\n";
 		}
 
 		if (Vehicles.empty())
@@ -386,6 +389,7 @@ fire_and_forget EditorWindow::AddSelected()
 		}
 
 		bool WithCrew = AddWithCrew.IsChecked().Value();
+
 		if (!(co_await Confirm(Tr("Save.AddVehiclesPreview"), UiText::HString(Preview))))
 		{
 			co_return;
@@ -403,8 +407,12 @@ fire_and_forget EditorWindow::AddSelected()
 		try
 		{
 			SaveData.Execute("Add vehicles",
-							 std::bind_front(&EditorWindow::AddVehiclesToAccount, this, std::cref(Vehicles),
-											 WithCrew, std::cref(Lifetime), std::cref(Queue)));
+				std::bind_front(&EditorWindow::AddVehiclesToAccount,
+					this,
+					std::cref(Vehicles),
+					WithCrew,
+					std::cref(Lifetime),
+					std::cref(Queue)));
 		}
 		catch (...)
 		{
@@ -415,6 +423,7 @@ fire_and_forget EditorWindow::AddSelected()
 		Working = false;
 		Busy.IsActive(false);
 		Navigation.IsEnabled(true);
+
 		if (Failure)
 		{
 			std::rethrow_exception(Failure);
@@ -429,10 +438,11 @@ fire_and_forget EditorWindow::AddSelected()
 	}
 }
 
-void EditorWindow::AddVehiclesToAccount(std::vector<size_t> const& Vehicles, bool WithCrew,
-										std::shared_ptr<EditorWindow> const& Lifetime,
-										winrt::Microsoft::UI::Dispatching::DispatcherQueue const& Queue,
-										SaveGame& Save)
+void EditorWindow::AddVehiclesToAccount(std::vector<size_t> const& Vehicles,
+	bool WithCrew,
+	std::shared_ptr<EditorWindow> const& Lifetime,
+	winrt::Microsoft::UI::Dispatching::DispatcherQueue const& Queue,
+	SaveGame& Save)
 {
 	size_t Completed = 0;
 	VehicleFactory Factory(GameCatalog);
@@ -460,8 +470,8 @@ void EditorWindow::ApplySelectedVehicleExperience()
 	int64_t Amount = UiText::NonnegativeInteger(XpValue.Text());
 	std::vector<size_t> Selection = SelectedIndices(GarageList);
 
-	SaveData.Execute("Edit vehicle XP", std::bind_front(&EditorWindow::WriteVehicleExperience, this,
-														std::cref(Selection), Amount));
+	SaveData.Execute("Edit vehicle XP",
+		std::bind_front(&EditorWindow::WriteVehicleExperience, this, std::cref(Selection), Amount));
 
 	RefreshSave();
 }
@@ -469,8 +479,8 @@ void EditorWindow::ApplySelectedVehicleExperience()
 Grid EditorWindow::BuildAddTab()
 {
 	Controls::Grid Page = UiLayout::Rows({UiLayout::Auto(), UiLayout::Star(), UiLayout::Auto()});
-	Controls::Grid Filters = VehicleFilterControls::Build(
-		Preferences.Chinese, AddFilters,
+	Controls::Grid Filters = VehicleFilterControls::Build(Preferences.Chinese,
+		AddFilters,
 		std::bind_front(&EditorWindow::RunAction, this, &EditorWindow::RefreshAdd));
 	Page.Children().Append(Filters);
 	AddList = ListView();
@@ -496,8 +506,8 @@ Grid EditorWindow::BuildInventoryTab()
 {
 	Controls::Grid Page =
 		UiLayout::Rows({UiLayout::Auto(), UiLayout::Star(), UiLayout::Auto(), UiLayout::Auto()});
-	Controls::Grid Filters = VehicleFilterControls::Build(
-		Preferences.Chinese, GarageFilters,
+	Controls::Grid Filters = VehicleFilterControls::Build(Preferences.Chinese,
+		GarageFilters,
 		std::bind_front(&EditorWindow::RunAction, this, &EditorWindow::RefreshGarage));
 	Page.Children().Append(Filters);
 	GarageList = ListView();
@@ -566,6 +576,7 @@ fire_and_forget EditorWindow::DeleteSelected()
 	try
 	{
 		std::vector<SaveIssue> Plan;
+
 		for (unsigned long long Index : SelectedIndices(GarageList))
 		{
 			Plan.push_back(SaveSession::DescribeDeletion(GarageRows.at(Index)));
@@ -595,13 +606,14 @@ hstring EditorWindow::DeletionPreview(std::vector<SaveIssue> const& Plan) const
 {
 	std::string Text = UiText::String(Tr(SaveData.GetAccount().IsLegacyJson() ? "Save.DeleteLegacyData"
 																			  : "Save.DeleteVehicleData")) +
-					   "\n\n";
+		"\n\n";
 
 	for (SaveIssue const& Item : Plan)
 	{
 		Text += Item.VehicleName + "\n" + UiText::String(Tr("Save.InventoryId")) + ": " +
-				(Item.InventoryKey ? Item.InventoryKey->Display() : std::to_string(Item.InventoryId)) +
-				" · typeCd: " + std::to_string(Item.TypeCd) + "\n";
+			(Item.InventoryKey ? Item.InventoryKey->Display() : std::to_string(Item.InventoryId)) +
+			" · typeCd: " + std::to_string(Item.TypeCd) + "\n";
+
 		if (!Item.Reason.empty())
 		{
 			Text += UiText::String(Tr(("Save.Reason." + Item.Reason).c_str())) + "\n";
@@ -615,6 +627,7 @@ hstring EditorWindow::DeletionPreview(std::vector<SaveIssue> const& Plan) const
 		if (!Item.CrewIds.empty())
 		{
 			Text += UiText::String(Tr("Save.MovedCrewIds"));
+
 			for (long long Id : Item.CrewIds)
 			{
 				Text += " " + std::to_string(Id);
@@ -648,6 +661,7 @@ void EditorWindow::OnGarageSelectionChanged()
 void EditorWindow::RefreshAdd()
 {
 	UiPerformance::Scope Timing = Performance.Measure("Save.RefreshAdd");
+
 	if (!AddList)
 	{
 		return;
@@ -657,6 +671,7 @@ void EditorWindow::RefreshAdd()
 	EnsureGarageInventory();
 	AddRows = VehicleListings.Select(VehicleFilterControls::Read(AddFilters));
 	std::set<uint32_t> Owned;
+
 	for (OwnedVehicle const& Item : GarageInventory)
 	{
 		Owned.insert(Item.TypeCd);
@@ -668,9 +683,9 @@ void EditorWindow::RefreshAdd()
 	for (unsigned long long Index : AddRows)
 	{
 		Vehicle const& Vehicle = GameCatalog.GetVehicles()[Index];
-		Labels.push_back(UiText::HString(Vehicle.DisplayName + " · " +
-										 std::to_string(VehicleListings.At(Index).Tier) +
-										 (Owned.contains(Vehicle.TypeCd) ? " ✓" : "") + "\n" + Vehicle.Name));
+		Labels.push_back(
+			UiText::HString(Vehicle.DisplayName + " · " + std::to_string(VehicleListings.At(Index).Tier) +
+				(Owned.contains(Vehicle.TypeCd) ? " ✓" : "") + "\n" + Vehicle.Name));
 	}
 
 	UiLayout::SetListRows(AddList, Labels);
@@ -679,6 +694,7 @@ void EditorWindow::RefreshAdd()
 void EditorWindow::RefreshGarage()
 {
 	UiPerformance::Scope Timing = Performance.Measure("Save.RefreshGarage");
+
 	if (!GarageList)
 	{
 		return;
@@ -691,6 +707,7 @@ void EditorWindow::RefreshGarage()
 	Filter.Search.clear();
 	std::vector<size_t> Ordered = VehicleListings.Select(Filter);
 	std::unordered_map<uint32_t, size_t> Ranks;
+
 	for (size_t Rank = 0; Rank < Ordered.size(); ++Rank)
 	{
 		Ranks.try_emplace(GameCatalog.GetVehicles()[Ordered[Rank]].TypeCd, Rank);
@@ -701,6 +718,7 @@ void EditorWindow::RefreshGarage()
 	for (OwnedVehicle const& Owned : GarageInventory)
 	{
 		Vehicle const* Vehicle = GameCatalog.ByCd(Owned.TypeCd);
+
 		if (Vehicle ? !Ranks.contains(Owned.TypeCd)
 					: (Filter.Kind != "unavailable" || Filter.Nation >= 0 || Filter.Tier || Filter.Class))
 		{
@@ -708,9 +726,8 @@ void EditorWindow::RefreshGarage()
 		}
 
 		if (!Query.empty() &&
-			TextUtils::Lower(
-				Owned.Name + " " + Owned.Display + " " + std::to_string(Owned.InventoryId) + " " +
-				std::to_string(Owned.TypeCd) + " " +
+			TextUtils::Lower(Owned.Name + " " + Owned.Display + " " + std::to_string(Owned.InventoryId) +
+				" " + std::to_string(Owned.TypeCd) + " " +
 				(Vehicle ? VehicleListings.At(size_t(Vehicle - GameCatalog.GetVehicles().data())).Search
 						 : ""))
 					.find(Query) == std::string::npos)
@@ -721,8 +738,8 @@ void EditorWindow::RefreshGarage()
 		GarageRows.push_back(Owned);
 	}
 
-	std::stable_sort(GarageRows.begin(), GarageRows.end(),
-					 std::bind_front(GarageEntryComesBefore, std::cref(Ranks)));
+	std::stable_sort(
+		GarageRows.begin(), GarageRows.end(), std::bind_front(GarageEntryComesBefore, std::cref(Ranks)));
 
 	std::vector<hstring> Labels;
 	Labels.reserve(GarageRows.size());
@@ -732,7 +749,7 @@ void EditorWindow::RefreshGarage()
 		Vehicle const* Vehicle = GameCatalog.ByCd(Owned.TypeCd);
 		int Tier = Vehicle ? VehicleListings.At(size_t(Vehicle - GameCatalog.GetVehicles().data())).Tier : 0;
 		Labels.push_back(UiText::HString(std::to_string(Owned.InventoryId) + " · " + Owned.Display + " · " +
-										 std::to_string(Tier) + "\n" + Owned.Name));
+			std::to_string(Tier) + "\n" + Owned.Name));
 	}
 
 	UiLayout::SetListRows(GarageList, Labels);
@@ -741,6 +758,7 @@ void EditorWindow::RefreshGarage()
 std::set<int64_t> EditorWindow::SelectedGarage() const
 {
 	std::set<int64_t> Result;
+
 	for (unsigned long long Index : SelectedIndices(GarageList))
 	{
 		Result.insert(GarageRows.at(Index).InventoryId);
@@ -757,6 +775,7 @@ void EditorWindow::SelectFilteredVehicles()
 void EditorWindow::ShowSelectedVehicleExperience()
 {
 	int32_t Index = GarageList.SelectedIndex();
+
 	if (Index >= 0 && size_t(Index) < GarageRows.size())
 	{
 		XpValue.Text(
@@ -769,8 +788,8 @@ void EditorWindow::ShowVehicleAdditionProgress(std::string const& Progress)
 	SetStatus(UiText::HString(Progress));
 }
 
-void EditorWindow::WriteVehicleExperience(std::vector<size_t> const& Selection, int64_t Amount,
-										  SaveGame& Save)
+void EditorWindow::WriteVehicleExperience(
+	std::vector<size_t> const& Selection, int64_t Amount, SaveGame& Save)
 {
 	for (unsigned long long Index : Selection)
 	{
@@ -781,6 +800,7 @@ void EditorWindow::WriteVehicleExperience(std::vector<size_t> const& Selection, 
 void EditorWindow::ApplySaveFieldValue()
 {
 	int32_t Index = SaveFieldList.SelectedIndex();
+
 	if (Index < 0)
 	{
 		return;
@@ -788,8 +808,9 @@ void EditorWindow::ApplySaveFieldValue()
 
 	SaveProperty Field = SaveFields.at(Index);
 	std::string Input = UiText::String(SaveFieldValue.Text());
-	SaveData.Execute("Edit save field", std::bind(&SaveGame::EditProperty, std::placeholders::_1,
-												  std::cref(Field.Address), std::cref(Input)));
+	SaveData.Execute("Edit save field",
+		std::bind(
+			&SaveGame::EditProperty, std::placeholders::_1, std::cref(Field.Address), std::cref(Input)));
 	RefreshSave();
 }
 
@@ -828,6 +849,7 @@ void EditorWindow::OnSaveFieldSelectionChanged()
 void EditorWindow::RefreshSaveFields()
 {
 	UiPerformance::Scope Timing = Performance.Measure("Save.RefreshFields");
+
 	if (!SaveFieldList)
 	{
 		return;
@@ -836,6 +858,7 @@ void EditorWindow::RefreshSaveFields()
 	SaveFields = SaveData.GetAccount().Properties(UiText::String(SaveFieldSearch.Text()));
 	std::vector<hstring> Labels;
 	Labels.reserve(SaveFields.size());
+
 	for (SaveProperty const& Field : SaveFields)
 	{
 		Labels.push_back(UiText::HString(Field.Path + "   =   " + Field.CurrentValue->Display()));
@@ -847,6 +870,7 @@ void EditorWindow::RefreshSaveFields()
 void EditorWindow::ShowSelectedSaveField()
 {
 	int32_t Index = SaveFieldList.SelectedIndex();
+
 	if (Index < 0 || size_t(Index) >= SaveFields.size())
 	{
 		return;

@@ -23,8 +23,17 @@ static int FilterRole(ComboBox const& Filter)
 
 static std::vector<hstring> Nations()
 {
-	return {L"ussr",  L"germany", L"usa",	 L"china",	L"france", L"uk",
-			L"japan", L"czech",	  L"sweden", L"poland", L"italy"};
+	return {L"ussr",
+		L"germany",
+		L"usa",
+		L"china",
+		L"france",
+		L"uk",
+		L"japan",
+		L"czech",
+		L"sweden",
+		L"poland",
+		L"italy"};
 }
 
 static ComboBoxItem ThemeOption(hstring const& Text)
@@ -38,41 +47,43 @@ static ComboBoxItem ThemeOption(hstring const& Text)
 
 struct EditorWindow::RecruitmentForm
 {
-	ComboBox Nation{nullptr}, Class{nullptr}, Vehicle{nullptr}, Role{nullptr};
-	ContentDialog Dialog{nullptr};
-	std::vector<int> Nations, Classes, Roles;
-	std::vector<size_t> Vehicles;
-	bool Updating{};
-	RecruitCandidate Candidate;
-	std::vector<size_t> EligibleVehicles;
+		ComboBox Nation{nullptr}, Class{nullptr}, Vehicle{nullptr}, Role{nullptr};
+		ContentDialog Dialog{nullptr};
+		std::vector<int> Nations, Classes, Roles;
+		std::vector<size_t> Vehicles;
+		bool Updating{};
+		RecruitCandidate Candidate;
+		std::vector<size_t> EligibleVehicles;
 };
 
-static bool ExcludeRecruitmentVehicle(Catalog const& GameCatalog, RecruitCandidate const& Candidate,
-									  size_t Index)
+static bool ExcludeRecruitmentVehicle(
+	Catalog const& GameCatalog, RecruitCandidate const& Candidate, size_t Index)
 {
 	Vehicle const& Vehicle = GameCatalog.GetVehicles()[Index];
 	return !Vehicle.Listed || !Vehicle.Enabled || Vehicle.Conflict || !Vehicle.TypeCd || Vehicle.Tier < 1 ||
-		   Vehicle.Tier > 11 || !Vehicle::ClassFromTags(Vehicle.Tags) || !Candidate.AllowsVehicle(Vehicle) ||
-		   !GameCatalog.GetResources().Find(Vehicle.DefinitionPath);
+		Vehicle.Tier > 11 || !Vehicle::ClassFromTags(Vehicle.Tags) || !Candidate.AllowsVehicle(Vehicle) ||
+		!GameCatalog.GetResources().Find(Vehicle.DefinitionPath);
 }
 
 void EditorWindow::ApplyCrewExperience()
 {
 	int32_t Index = OwnedCrewList.SelectedIndex();
+
 	if (Index < 0 || size_t(Index) >= OwnedCrewRows.size())
 	{
 		return;
 	}
 
 	int64_t Amount = UiText::NonnegativeInteger(CrewXp.Text());
+
 	if (Amount > 4000000000ll)
 	{
 		throw std::runtime_error(UiText::String(Tr("Barracks.ExperienceRange")));
 	}
 
 	OwnedCrew Crew = Roster.at(OwnedCrewRows.at(Index));
-	SaveData.Execute("Edit crew experience", std::bind(Barracks::SetExperience, std::placeholders::_1,
-													   std::cref(Crew), uint32_t(Amount)));
+	SaveData.Execute("Edit crew experience",
+		std::bind(Barracks::SetExperience, std::placeholders::_1, std::cref(Crew), uint32_t(Amount)));
 	RefreshSave();
 }
 
@@ -84,6 +95,7 @@ Grid EditorWindow::BuildCrewTab()
 	std::vector<hstring> NationChoices = Nations();
 	NationChoices.insert(NationChoices.begin(), Tr("Filter.AllNations"));
 	std::vector<hstring> Roles{Tr("Barracks.AllRoles")};
+
 	for (int Role : {1, 4, 3, 5, 2})
 	{
 		Roles.push_back(CrewRole(Role));
@@ -128,6 +140,7 @@ Grid EditorWindow::BuildCrewTab()
 		Button("Barracks.MoveToBarracks", std::bind_front(&EditorWindow::RemoveCrew, this, false)));
 	Actions.Children().Append(
 		Button("Barracks.RemoveFromAccount", std::bind_front(&EditorWindow::RemoveCrew, this, true)));
+
 	for (Xaml::UIElement const& Action : Actions.Children())
 	{
 		Action.as<Xaml::FrameworkElement>().VerticalAlignment(Xaml::VerticalAlignment::Center);
@@ -195,15 +208,19 @@ Grid EditorWindow::BuildCrewTab()
 
 hstring EditorWindow::CrewClass(int Class) const
 {
-	static char const* Keys[] = {"Barracks.Unknown", "Filter.Light", "Filter.Medium",
-								 "Filter.Heavy",	 "Filter.Td",	 "Filter.Spg"};
+	static char const* Keys[] = {
+		"Barracks.Unknown", "Filter.Light", "Filter.Medium", "Filter.Heavy", "Filter.Td", "Filter.Spg"};
 	return Tr(Keys[Class >= 1 && Class <= 5 ? Class : 0]);
 }
 
 hstring EditorWindow::CrewRole(int Role) const
 {
-	static char const* Keys[] = {"Barracks.Unknown", "Barracks.Commander", "Barracks.Radioman",
-								 "Barracks.Driver",	 "Barracks.Gunner",	   "Barracks.Loader"};
+	static char const* Keys[] = {"Barracks.Unknown",
+		"Barracks.Commander",
+		"Barracks.Radioman",
+		"Barracks.Driver",
+		"Barracks.Gunner",
+		"Barracks.Loader"};
 	return Tr(Keys[Role >= 1 && Role <= 5 ? Role : 0]);
 }
 
@@ -223,7 +240,7 @@ hstring EditorWindow::CrewTheme(std::string const& Theme, std::string const& Tex
 		std::isdigit(static_cast<unsigned char>(Theme[3])))
 	{
 		return Tr("Barracks.HolidayOps") +
-			   UiText::HString("20" + Theme.substr(2, 2) + (Theme.ends_with("ruby") ? " (RU)" : ""));
+			UiText::HString("20" + Theme.substr(2, 2) + (Theme.ends_with("ruby") ? " (RU)" : ""));
 	}
 
 	if (Theme == "twitch")
@@ -232,11 +249,11 @@ hstring EditorWindow::CrewTheme(std::string const& Theme, std::string const& Tex
 	}
 
 	for (const std::pair<std::string, char const*>& Pair :
-		 std::vector<std::pair<std::string, char const*>>{{"girls_und_panzer", "Barracks.GirlsUndPanzer"},
-														  {"sabaton", "Barracks.Sabaton"},
-														  {"offspring", "Barracks.Offspring"},
-														  {"theboys", "Barracks.TheBoys"},
-														  {"wt", "Barracks.Waffentrager"}})
+		std::vector<std::pair<std::string, char const*>>{{"girls_und_panzer", "Barracks.GirlsUndPanzer"},
+			{"sabaton", "Barracks.Sabaton"},
+			{"offspring", "Barracks.Offspring"},
+			{"theboys", "Barracks.TheBoys"},
+			{"wt", "Barracks.Waffentrager"}})
 	{
 		const std::string& Key = Pair.first;
 		char const* const& Caption = Pair.second;
@@ -245,13 +262,12 @@ hstring EditorWindow::CrewTheme(std::string const& Theme, std::string const& Tex
 		{
 			return Tr(Caption);
 		}
-
 	}
 
 	if (Theme.starts_with("bp") && Theme.size() > 2 && std::isdigit(static_cast<unsigned char>(Theme[2])))
 	{
 		return Tr(Theme.size() < 6 ? "Barracks.BattlePass" : "Barracks.BattlePassSpecial") +
-			   UiText::HString(Theme.substr(2));
+			UiText::HString(Theme.substr(2));
 	}
 
 	for (const std::pair<std::string, char const*>& Pair : std::vector<std::pair<std::string, char const*>>{
@@ -264,7 +280,6 @@ hstring EditorWindow::CrewTheme(std::string const& Theme, std::string const& Tex
 		{
 			return Tr(Caption) + UiText::HString("20" + Theme.substr(Prefix.size()));
 		}
-
 	}
 
 	if (Theme.starts_with("wt_"))
@@ -284,8 +299,8 @@ void EditorWindow::OnBarracksTabChanged()
 {
 	int32_t Index = OwnedCrewList.SelectedIndex();
 	CrewXp.Text(Index >= 0 && size_t(Index) < OwnedCrewRows.size()
-					? UiText::HString(std::to_string(Roster.at(OwnedCrewRows[Index]).Info.FreeXp))
-					: L"");
+			? UiText::HString(std::to_string(Roster.at(OwnedCrewRows[Index]).Info.FreeXp))
+			: L"");
 }
 
 void EditorWindow::OnOwnedCrewFilterChanged()
@@ -304,8 +319,8 @@ void EditorWindow::OnRecruitFilterChanged()
 	}
 }
 
-void EditorWindow::OnRecruitmentChoiceChanged(std::weak_ptr<RecruitmentForm> const& Weak,
-											  void (EditorWindow::*Update)(RecruitmentForm&))
+void EditorWindow::OnRecruitmentChoiceChanged(
+	std::weak_ptr<RecruitmentForm> const& Weak, void (EditorWindow::*Update)(RecruitmentForm&))
 {
 	if (std::shared_ptr<RecruitmentForm> Form = Weak.lock(); Form && !Form->Updating)
 	{
@@ -320,6 +335,7 @@ fire_and_forget EditorWindow::RecruitSelectedCrew()
 	try
 	{
 		int32_t Index = RecruitList.SelectedIndex();
+
 		if (Index < 0 || size_t(Index) >= RecruitRows.size())
 		{
 			co_return;
@@ -339,8 +355,8 @@ fire_and_forget EditorWindow::RecruitSelectedCrew()
 		EnsureVehicleListings();
 		std::vector<size_t> EligibleVehicles = VehicleListings.Select({});
 
-		std::erase_if(EligibleVehicles, std::bind_front(ExcludeRecruitmentVehicle, std::cref(GameCatalog),
-														std::cref(Candidate)));
+		std::erase_if(EligibleVehicles,
+			std::bind_front(ExcludeRecruitmentVehicle, std::cref(GameCatalog), std::cref(Candidate)));
 
 		std::shared_ptr<RecruitmentForm> State = std::make_shared<RecruitmentForm>();
 		State->Candidate = Candidate;
@@ -360,7 +376,6 @@ fire_and_forget EditorWindow::RecruitSelectedCrew()
 				State->Nations.push_back(N);
 				Labels.push_back(NationNames[N]);
 			}
-
 		}
 
 		if (Labels.empty())
@@ -386,14 +401,14 @@ fire_and_forget EditorWindow::RecruitSelectedCrew()
 
 		Content.Children().Append(UiLayout::Label(Tr("Barracks.RecruitHelp"), 12));
 
-		State->Nation.SelectionChanged(std::bind(&EditorWindow::OnRecruitmentChoiceChanged, this, Weak,
-												 &EditorWindow::UpdateRecruitmentClasses));
+		State->Nation.SelectionChanged(std::bind(
+			&EditorWindow::OnRecruitmentChoiceChanged, this, Weak, &EditorWindow::UpdateRecruitmentClasses));
 
-		State->Class.SelectionChanged(std::bind(&EditorWindow::OnRecruitmentChoiceChanged, this, Weak,
-												&EditorWindow::UpdateRecruitmentVehicles));
+		State->Class.SelectionChanged(std::bind(
+			&EditorWindow::OnRecruitmentChoiceChanged, this, Weak, &EditorWindow::UpdateRecruitmentVehicles));
 
-		State->Vehicle.SelectionChanged(std::bind(&EditorWindow::OnRecruitmentChoiceChanged, this, Weak,
-												  &EditorWindow::UpdateRecruitmentRoles));
+		State->Vehicle.SelectionChanged(std::bind(
+			&EditorWindow::OnRecruitmentChoiceChanged, this, Weak, &EditorWindow::UpdateRecruitmentRoles));
 
 		UpdateRecruitmentClasses(*State);
 		ContentDialog Dialog = State->Dialog;
@@ -415,8 +430,15 @@ fire_and_forget EditorWindow::RecruitSelectedCrew()
 		uint32_t V = GameCatalog.GetVehicles().at(State->Vehicles.at(State->Vehicle.SelectedIndex())).TypeCd;
 		int R = State->Roles.at(State->Role.SelectedIndex());
 		SaveData.Execute("Recruit selected crew",
-						 std::bind(Barracks::Recruit, std::placeholders::_1, std::cref(GameCatalog),
-								   std::cref(CrewNames), std::cref(Candidate), N, C, V, R));
+			std::bind(Barracks::Recruit,
+				std::placeholders::_1,
+				std::cref(GameCatalog),
+				std::cref(CrewNames),
+				std::cref(Candidate),
+				N,
+				C,
+				V,
+				R));
 		RefreshSave();
 		SetStatus(Tr("Save.NewCrewAddedToTheBarracksNotSaved"));
 	}
@@ -429,6 +451,7 @@ fire_and_forget EditorWindow::RecruitSelectedCrew()
 void EditorWindow::RefreshCrew()
 {
 	UiPerformance::Scope Timing = Performance.Measure("Save.RefreshBarracks");
+
 	if (!BarracksTabs)
 	{
 		return;
@@ -443,17 +466,18 @@ void EditorWindow::RefreshCrew()
 			Selected > 0 && size_t(Selected) <= OwnedThemes.size() ? OwnedThemes[Selected - 1] : "";
 		Roster = Barracks::Roster(SaveData.GetAccount(), GameCatalog, CrewNames);
 		RecruitedKeys.clear();
+
 		for (OwnedCrew const& Crew : Roster)
 		{
 			if (!Crew.RecruitKey.empty())
 			{
 				RecruitedKeys.insert(Crew.RecruitKey);
 			}
-
 		}
 
 		RosterRevision = SaveData.Revision();
 		std::map<std::string, std::string> Themes;
+
 		for (OwnedCrew const& Crew : Roster)
 		{
 			Themes.try_emplace(Crew.Theme, Crew.ThemeLabel);
@@ -471,11 +495,11 @@ void EditorWindow::RefreshCrew()
 
 			OwnedThemes.push_back(Key);
 			OwnedTheme.Items().Append(ThemeOption(CrewTheme(Key, Label)));
+
 			if (Key == Theme)
 			{
 				Selection = int(OwnedThemes.size());
 			}
-
 		}
 
 		OwnedTheme.SelectedIndex(Selection);
@@ -485,6 +509,7 @@ void EditorWindow::RefreshCrew()
 	{
 		Candidates = Barracks::Candidates(CrewNames);
 		std::map<std::string, std::string> Themes;
+
 		for (RecruitCandidate const& Candidate : Candidates)
 		{
 			Themes.try_emplace(Candidate.Theme, Candidate.ThemeLabel);
@@ -529,6 +554,7 @@ void EditorWindow::RefreshOwnedCrew()
 	for (size_t Index = 0; Index < Roster.size(); ++Index)
 	{
 		OwnedCrew const& Crew = Roster[Index];
+
 		if (ThemeIndex > 0 && Crew.Theme != OwnedThemes.at(ThemeIndex - 1))
 		{
 			continue;
@@ -553,17 +579,15 @@ void EditorWindow::RefreshOwnedCrew()
 		winrt::hstring NationText = Crew.Valid ? NationNames[Crew.Info.Nation] : Tr("Barracks.Unknown");
 		hstring Name =
 			Crew.Name.empty() ? L"#" + UiText::HString(Crew.Key->Display()) : UiText::HString(Crew.Name);
-		hstring Vehicle =
-			Crew.VehicleName.empty()
-				? Tr("Barracks.Unknown") + UiText::HString(" (" + std::to_string(Crew.TrainingCd) + ")")
-				: UiText::HString(Crew.VehicleName);
-		hstring State = Crew.VehicleId
-							? Tr("Barracks.Mounted") + UiText::HString(Crew.MountedVehicle + " (#" +
-																	   std::to_string(Crew.VehicleId) + ")")
-							: Tr("Barracks.Standby");
+		hstring Vehicle = Crew.VehicleName.empty()
+			? Tr("Barracks.Unknown") + UiText::HString(" (" + std::to_string(Crew.TrainingCd) + ")")
+			: UiText::HString(Crew.VehicleName);
+		hstring State = Crew.VehicleId ? Tr("Barracks.Mounted") +
+				UiText::HString(Crew.MountedVehicle + " (#" + std::to_string(Crew.VehicleId) + ")")
+									   : Tr("Barracks.Standby");
 		Labels.push_back(Name + L" · " + CrewTheme(Crew.Theme, Crew.ThemeLabel) + L"\n" + NationText +
-						 L" · " + CrewClass(Crew.Class) + L" · " + Vehicle + L" · " +
-						 CrewRole(Crew.Info.Role) + L"\n" + State);
+			L" · " + CrewClass(Crew.Class) + L" · " + Vehicle + L" · " + CrewRole(Crew.Info.Role) + L"\n" +
+			State);
 	}
 
 	UiLayout::SetListRows(OwnedCrewList, Labels);
@@ -586,6 +610,7 @@ void EditorWindow::RefreshRecruits()
 	for (size_t Index = 0; Index < Candidates.size(); ++Index)
 	{
 		RecruitCandidate const& Candidate = Candidates[Index];
+
 		if (!Candidate.Repeatable && RecruitedKeys.contains(Candidate.Key))
 		{
 			continue;
@@ -616,7 +641,6 @@ void EditorWindow::RefreshRecruits()
 
 				NationsText = NationsText + NationNames[N];
 			}
-
 		}
 
 		for (int R : {1, 4, 3, 5, 2})
@@ -630,7 +654,6 @@ void EditorWindow::RefreshRecruits()
 
 				RolesText = RolesText + CrewRole(R);
 			}
-
 		}
 
 		if (NationCount == 11)
@@ -643,13 +666,12 @@ void EditorWindow::RefreshRecruits()
 			RolesText = Tr("Barracks.Unrestricted");
 		}
 
-		winrt::hstring Name =
-			Candidate.Repeatable
-				? Tr(Candidate.Variants.front().Female ? "Barracks.OrdinaryFemale" : "Barracks.OrdinaryMale")
-				: UiText::HString(Candidate.Name);
+		winrt::hstring Name = Candidate.Repeatable
+			? Tr(Candidate.Variants.front().Female ? "Barracks.OrdinaryFemale" : "Barracks.OrdinaryMale")
+			: UiText::HString(Candidate.Name);
 		Labels.push_back(Name + L" · " + CrewTheme(Candidate.Theme, Candidate.ThemeLabel) + L"\n" +
-						 Tr("Barracks.RoleRestriction") + L": " + RolesText + L" · " +
-						 Tr("Barracks.NationRestriction") + L": " + NationsText);
+			Tr("Barracks.RoleRestriction") + L": " + RolesText + L" · " + Tr("Barracks.NationRestriction") +
+			L": " + NationsText);
 	}
 
 	UiLayout::SetListRows(RecruitList, Labels);
@@ -662,29 +684,32 @@ fire_and_forget EditorWindow::RemoveCrew(bool FromAccount)
 	try
 	{
 		int32_t Index = OwnedCrewList.SelectedIndex();
+
 		if (Index < 0 || size_t(Index) >= OwnedCrewRows.size())
 		{
 			co_return;
 		}
 
 		OwnedCrew Crew = Roster.at(OwnedCrewRows.at(Index));
+
 		if (!FromAccount && !Crew.VehicleId)
 		{
 			co_return;
 		}
 
 		hstring Detail = UiText::HString(Crew.Name + " (#" + Crew.Key->Display() + ")") + L"\n" +
-						 CrewTheme(Crew.Theme, Crew.ThemeLabel) + L" · " + CrewRole(Crew.Info.Role) + L"\n" +
-						 UiText::HString(Crew.VehicleName) + L"\n" +
-						 Tr(FromAccount ? "Barracks.RemoveWarning" : "Barracks.DetachWarning");
-		if (!(co_await Confirm(Tr(FromAccount ? "Barracks.RemoveFromAccount" : "Barracks.MoveToBarracks"),
-							   Detail)))
+			CrewTheme(Crew.Theme, Crew.ThemeLabel) + L" · " + CrewRole(Crew.Info.Role) + L"\n" +
+			UiText::HString(Crew.VehicleName) + L"\n" +
+			Tr(FromAccount ? "Barracks.RemoveWarning" : "Barracks.DetachWarning");
+
+		if (!(co_await Confirm(
+				Tr(FromAccount ? "Barracks.RemoveFromAccount" : "Barracks.MoveToBarracks"), Detail)))
 		{
 			co_return;
 		}
 
 		SaveData.Execute("Remove selected crew",
-						 std::bind(Barracks::Dismiss, std::placeholders::_1, std::cref(Crew), FromAccount));
+			std::bind(Barracks::Dismiss, std::placeholders::_1, std::cref(Crew), FromAccount));
 		RefreshSave();
 	}
 	catch (...)
@@ -707,17 +732,15 @@ void EditorWindow::UpdateRecruitmentClasses(RecruitmentForm& Form)
 		for (unsigned long long Index : Form.EligibleVehicles)
 		{
 			Vehicle const& Vehicle = GameCatalog.GetVehicles()[Index];
+
 			if (Vehicle.NationId == Form.Nations.at(N))
 			{
 				if (int Class = Vehicle::ClassFromTags(Vehicle.Tags))
 				{
 					Classes.insert(Class);
 				}
-
 			}
-
 		}
-
 	}
 
 	for (int Class : Classes)
@@ -750,9 +773,7 @@ void EditorWindow::UpdateRecruitmentRoles(RecruitmentForm& Form)
 				Form.Roles.push_back(Role);
 				Form.Role.Items().Append(box_value(CrewRole(Role)));
 			}
-
 		}
-
 	}
 
 	Form.Role.SelectedIndex(Form.Roles.empty() ? -1 : 0);
@@ -782,9 +803,7 @@ void EditorWindow::UpdateRecruitmentVehicles(RecruitmentForm& Form)
 				Form.Vehicle.Items().Append(
 					box_value(UiText::HString(Vehicle.DisplayName + " · " + Vehicle.Model)));
 			}
-
 		}
-
 	}
 
 	Form.Vehicle.SelectedIndex(Form.Vehicles.empty() ? -1 : 0);
@@ -793,12 +812,11 @@ void EditorWindow::UpdateRecruitmentVehicles(RecruitmentForm& Form)
 	UpdateRecruitmentRoles(Form);
 }
 
-void EditorWindow::ValidateRecruitmentSelection(std::weak_ptr<RecruitmentForm> const& Weak,
-												Controls::ContentDialogButtonClickEventArgs const& Event)
+void EditorWindow::ValidateRecruitmentSelection(
+	std::weak_ptr<RecruitmentForm> const& Weak, Controls::ContentDialogButtonClickEventArgs const& Event)
 {
-	if (std::shared_ptr<RecruitmentForm> S = Weak.lock();
-		!S || S->Nation.SelectedIndex() < 0 || S->Class.SelectedIndex() < 0 ||
-		S->Vehicle.SelectedIndex() < 0 || S->Role.SelectedIndex() < 0)
+	if (std::shared_ptr<RecruitmentForm> S = Weak.lock(); !S || S->Nation.SelectedIndex() < 0 ||
+		S->Class.SelectedIndex() < 0 || S->Vehicle.SelectedIndex() < 0 || S->Role.SelectedIndex() < 0)
 	{
 		Event.Cancel(true);
 	}

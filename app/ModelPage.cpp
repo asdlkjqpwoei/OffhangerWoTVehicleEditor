@@ -59,14 +59,14 @@ Grid EditorWindow::BuildModelPanel()
 
 	ModelView->SetOnPicked(std::bind_front(&EditorWindow::OnArmorMaterialPicked, this, EditingMaterial));
 
-	BindDeferredEdit(ArmorThickness,
-					 std::bind_front(&EditorWindow::CommitArmorThickness, this, EditingMaterial));
+	BindDeferredEdit(
+		ArmorThickness, std::bind_front(&EditorWindow::CommitArmorThickness, this, EditingMaterial));
 
 	return Page;
 }
 
-bool EditorWindow::CommitArmorThickness(std::shared_ptr<uint32_t> const& EditingMaterial,
-										Controls::TextBox const& Input)
+bool EditorWindow::CommitArmorThickness(
+	std::shared_ptr<uint32_t> const& EditingMaterial, Controls::TextBox const& Input)
 {
 	if (Input != ArmorThickness || !ArmorVisible() || !ActiveMesh)
 	{
@@ -88,6 +88,7 @@ bool EditorWindow::CommitArmorThickness(std::shared_ptr<uint32_t> const& Editing
 void EditorWindow::DeactivateArmor()
 {
 	++ArmorGeneration;
+
 	if (ModelView)
 	{
 		ModelView->SetActive(false);
@@ -97,6 +98,7 @@ void EditorWindow::DeactivateArmor()
 	ActiveMesh.reset();
 	ArmorFields.clear();
 	LoadedVehicle.clear();
+
 	if (ArmorItem)
 	{
 		ArmorItem.Content(nullptr);
@@ -108,6 +110,7 @@ fire_and_forget EditorWindow::LoadModel()
 	try
 	{
 		std::shared_ptr<EditorWindow> Lifetime = shared_from_this();
+
 		if (!ArmorVisible() || !ModelView)
 		{
 			co_return;
@@ -141,8 +144,12 @@ fire_and_forget EditorWindow::LoadModel()
 
 				try
 				{
-					ModelCache::Save(CacheFolder, Snapshot->GetResources().GetLoadedSignature(), Vehicle,
-									 Definition, Selection, *Loaded);
+					ModelCache::Save(CacheFolder,
+						Snapshot->GetResources().GetLoadedSignature(),
+						Vehicle,
+						Definition,
+						Selection,
+						*Loaded);
 				}
 				catch (...)
 				{
@@ -150,10 +157,8 @@ fire_and_forget EditorWindow::LoadModel()
 					{
 						throw;
 					}
-
 				}
 			}
-
 		}
 		catch (...)
 		{
@@ -161,6 +166,7 @@ fire_and_forget EditorWindow::LoadModel()
 		}
 
 		co_await UiThread;
+
 		if (Generation != ArmorGeneration || !ArmorVisible() || !ModelView ||
 			GameCatalog.GetVehicles()[ActiveVehicle].Name != Vehicle.Name)
 		{
@@ -193,12 +199,14 @@ fire_and_forget EditorWindow::LoadModel()
 		for (uint32_t Index = 0; Index < ActiveMesh->Materials.size(); ++Index)
 		{
 			MeshMaterial const& Material = ActiveMesh->Materials[Index];
+
 			if (!Material.Zone.starts_with("armor_"))
 			{
 				continue;
 			}
 
 			std::string Prefix, Group, Module;
+
 			if (Material.Component == "Hull")
 			{
 				Prefix = "/hull";
@@ -231,20 +239,19 @@ fire_and_forget EditorWindow::LoadModel()
 			{
 				if ((Field.Document == Vehicle.DefinitionPath && Field.DisplayPath == Prefix + Suffix) ||
 					(!Group.empty() && Field.Component == Group && Field.Module == Module &&
-					 Field.DisplayPath.ends_with(Suffix)))
+						Field.DisplayPath.ends_with(Suffix)))
 				{
 					ArmorFields[Index] = Field;
 					break;
 				}
-
 			}
-
 		}
 
 		RefreshModelArmor();
 		ModelView->SetMesh(ActiveMesh);
 		std::string Summary =
 			std::to_string(ActiveMesh->Triangles.size()) + " " + UiText::String(Tr("Armor.Triangles"));
+
 		for (std::string const& Diagnostic : ActiveMesh->Diagnostics)
 		{
 			Summary += "\n" + Diagnostic;
@@ -269,8 +276,8 @@ void EditorWindow::OnArmorMaterialPicked(std::shared_ptr<uint32_t> const& Editin
 	SelectArmorMaterial(EditingMaterial, int(Material));
 }
 
-void EditorWindow::OnArmorMaterialSelected(std::shared_ptr<uint32_t> const& EditingMaterial,
-										   IInspectable const& Sender)
+void EditorWindow::OnArmorMaterialSelected(
+	std::shared_ptr<uint32_t> const& EditingMaterial, IInspectable const& Sender)
 {
 	SelectArmorMaterial(EditingMaterial, Sender.as<ListView>().SelectedIndex());
 }
@@ -297,10 +304,9 @@ void EditorWindow::RefreshModelArmor()
 
 		if (decltype(ArmorFields)::iterator Found = ArmorFields.find(Index); Found != ArmorFields.end())
 		{
-			Material.Thickness =
-				std::stof(VehicleWorkspace::Resolve(VehicleData.Document(Found->second.Document).Current,
-													Found->second.Address)
-							  .Value);
+			Material.Thickness = std::stof(VehicleWorkspace::Resolve(
+				VehicleData.Document(Found->second.Document).Current, Found->second.Address)
+					.Value);
 		}
 
 		ArmorMaterials.Items().Append(UiLayout::ListRow(UiText::HString(
@@ -313,6 +319,7 @@ void EditorWindow::RefreshModelArmor()
 	}
 
 	UpdatingArmor = false;
+
 	if (ModelView)
 	{
 		ModelView->SelectMaterial(Selection >= 0 ? uint32_t(Selection) : UINT32_MAX);
@@ -343,16 +350,17 @@ void EditorWindow::SelectArmorMaterial(std::shared_ptr<uint32_t> const& EditingM
 	decltype(ArmorFields)::iterator Found = ArmorFields.find(uint32_t(Index));
 	ArmorThickness.IsReadOnly(GameProcess::IsRunning() || Found == ArmorFields.end());
 	std::string Value = Found == ArmorFields.end()
-							? ThicknessText(ActiveMesh->Materials[Index].Thickness)
-							: VehicleWorkspace::Resolve(VehicleData.Document(Found->second.Document).Current,
-														Found->second.Address)
-								  .Value;
+		? ThicknessText(ActiveMesh->Materials[Index].Thickness)
+		: VehicleWorkspace::Resolve(
+			  VehicleData.Document(Found->second.Document).Current, Found->second.Address)
+			  .Value;
 	ArmorThickness.Text(UiText::HString(Value));
 	*EditingMaterial = uint32_t(Index);
 
 	if (Found != ArmorFields.end())
 	{
 		std::string Description = Found->second.Document + Found->second.DisplayPath;
+
 		for (std::string const& Name : Found->second.SharedVehicles)
 		{
 			Description += "\n" + Name;
@@ -382,6 +390,7 @@ void EditorWindow::UpdateArmorThickness(uint32_t Index)
 	}
 
 	decltype(ArmorFields)::iterator Found = ArmorFields.find(uint32_t(Index));
+
 	if (Found == ArmorFields.end())
 	{
 		return;
@@ -393,13 +402,15 @@ void EditorWindow::UpdateArmorThickness(uint32_t Index)
 		return;
 	}
 
-	VehicleData.Edit(GameCatalog.GetVehicles()[ActiveVehicle], Found->second.Document, Found->second.Address,
-					 UiText::String(ArmorThickness.Text()));
+	VehicleData.Edit(GameCatalog.GetVehicles()[ActiveVehicle],
+		Found->second.Document,
+		Found->second.Address,
+		UiText::String(ArmorThickness.Text()));
 	// Refresh the drawing without replacing the active text box or moving its caret.
 	ActiveMesh->Materials[Index].Thickness = std::stof(UiText::String(ArmorThickness.Text()));
-	ArmorMaterials.Items().GetAt(Index).as<ListViewItem>().Content(box_value(
-		UiText::HString(ActiveMesh->Materials[Index].Component + " / " + ActiveMesh->Materials[Index].Zone +
-						" · " + UiText::String(ArmorThickness.Text()) + " mm")));
+	ArmorMaterials.Items().GetAt(Index).as<ListViewItem>().Content(
+		box_value(UiText::HString(ActiveMesh->Materials[Index].Component + " / " +
+			ActiveMesh->Materials[Index].Zone + " · " + UiText::String(ArmorThickness.Text()) + " mm")));
 	ModelView->SelectMaterial(uint32_t(ArmorMaterials.SelectedIndex()));
 	SetStatus(Tr("Vehicle.Cached"));
 }

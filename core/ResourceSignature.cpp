@@ -8,19 +8,20 @@ std::string ResourceIndex::GameSignature(FileSystem::path const& Game)
 {
 	FileSystem::path GameRoot = FileSystem::weakly_canonical(Game);
 	std::map<std::string, FileSystem::path> Sources;
+
 	for (wchar_t const* Name : {L"paths.xml", L"version.xml"})
 	{
 		if (FileSystem::is_regular_file(GameRoot / Name))
 		{
 			Sources[TextUtils::Lower(TextUtils::Utf8(Name))] = GameRoot / Name;
 		}
-
 	}
 
 	for (wchar_t const* Name :
-		 {L"res/packages", L"res/scripts", L"res/vehicles", L"res_mods", L"res_mod", L"mods"})
+		{L"res/packages", L"res/scripts", L"res/vehicles", L"res_mods", L"res_mod", L"mods"})
 	{
 		FileSystem::path Root = GameRoot / Name;
+
 		if (!FileSystem::is_directory(Root))
 		{
 			continue;
@@ -36,19 +37,20 @@ std::string ResourceIndex::GameSignature(FileSystem::path const& Game)
 
 			std::string Extension = TextUtils::Lower(FileIO::PathUtf8(Entry.path().extension()));
 			static std::set<std::string> const TrackedExtensions = {".pkg",
-																	".wotmod",
-																	".xml",
-																	".py",
-																	".pyc",
-																	".mo",
-																	".model",
-																	".visual",
-																	".visual_processed",
-																	".primitives",
-																	".primitives_processed",
-																	".dds",
-																	".hkx",
-																	".havok"};
+				".wotmod",
+				".xml",
+				".py",
+				".pyc",
+				".mo",
+				".model",
+				".visual",
+				".visual_processed",
+				".primitives",
+				".primitives_processed",
+				".dds",
+				".hkx",
+				".havok"};
+
 			if (!TrackedExtensions.contains(Extension))
 			{
 				continue;
@@ -57,6 +59,7 @@ std::string ResourceIndex::GameSignature(FileSystem::path const& Game)
 			std::string Relative = FileIO::PathUtf8(Entry.path().lexically_relative(GameRoot));
 			std::replace(Relative.begin(), Relative.end(), '\\', '/');
 			Relative = TextUtils::Lower(Relative);
+
 			if (Relative.starts_with("mods/configs/offhangar_studio/"))
 			{
 				continue;
@@ -64,7 +67,6 @@ std::string ResourceIndex::GameSignature(FileSystem::path const& Game)
 
 			Sources[Relative] = Entry.path();
 		}
-
 	}
 
 	std::string Manifest;
@@ -75,6 +77,7 @@ std::string ResourceIndex::GameSignature(FileSystem::path const& Game)
 		const FileSystem::path& Path = Pair.second;
 
 		struct _stat64 Stat{};
+
 		if (_wstat64(Path.c_str(), &Stat) != 0)
 		{
 			throw std::runtime_error("Cannot stat game resource: " + Relative);

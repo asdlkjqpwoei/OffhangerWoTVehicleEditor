@@ -30,10 +30,10 @@ Grid EditorWindow::BuildBaselinePage()
 	Grid::SetColumn(Game, 1);
 	Choices.Children().Append(Game);
 	Content.Children().Append(Choices);
-	Content.Children().Append(
-		UiLayout::Label(Tr("Baseline.Location") +
-							UiText::HString(FileIO::PathUtf8(UiFiles::ApplicationFolder() / L"script.pkg")),
-						12));
+	Content.Children().Append(UiLayout::Label(Tr("Baseline.Location") +
+			UiText::HString(FileIO::PathUtf8(UiFiles::ApplicationFolder() / L"script.pkg")),
+		12));
+
 	if (!BaselineError.empty())
 	{
 		Content.Children().Append(UiLayout::Label(UiText::HString(BaselineError), 12));
@@ -48,6 +48,7 @@ Grid EditorWindow::BuildBaselinePage()
 fire_and_forget EditorWindow::ImportBaseline(bool FromGame)
 {
 	std::shared_ptr<EditorWindow> Lifetime = shared_from_this();
+
 	if (Working)
 	{
 		co_return;
@@ -56,8 +57,9 @@ fire_and_forget EditorWindow::ImportBaseline(bool FromGame)
 	try
 	{
 		GameProcess::EnsureWritesAllowed();
-		FileSystem::path Selected = UiFiles::PickFile(Window, false, L"Original client scripts",
-													  FromGame ? L"*" : L"*.pkg", L"", FromGame);
+		FileSystem::path Selected = UiFiles::PickFile(
+			Window, false, L"Original client scripts", FromGame ? L"*" : L"*.pkg", L"", FromGame);
+
 		if (Selected.empty())
 		{
 			co_return;
@@ -68,11 +70,11 @@ fire_and_forget EditorWindow::ImportBaseline(bool FromGame)
 		if (FromGame)
 		{
 			Source = Selected / L"res/packages/scripts.pkg";
+
 			if (!FileSystem::is_regular_file(Source))
 			{
 				Source = Selected / L"res/packages/script.pkg";
 			}
-
 		}
 
 		if (!FileSystem::is_regular_file(Source))
@@ -99,6 +101,7 @@ fire_and_forget EditorWindow::ImportBaseline(bool FromGame)
 
 		co_await UiThread;
 		SetWorking(false);
+
 		if (Failure)
 		{
 			std::rethrow_exception(Failure);
@@ -114,11 +117,11 @@ fire_and_forget EditorWindow::ImportBaseline(bool FromGame)
 		else
 		{
 			FileSystem::path Game = Source.parent_path().parent_path().parent_path();
+
 			if (FileSystem::is_regular_file(Game / L"paths.xml"))
 			{
 				Preferences.GameFolder = Game;
 			}
-
 		}
 
 		if (!GameProcess::IsRunning())
@@ -130,11 +133,11 @@ fire_and_forget EditorWindow::ImportBaseline(bool FromGame)
 		BuildShell();
 		SetStatus(Tr("Baseline.Ready"));
 		co_await RestoreSession();
+
 		if (CloseRequested)
 		{
 			RequestClose();
 		}
-
 	}
 	catch (...)
 	{
@@ -148,6 +151,5 @@ fire_and_forget EditorWindow::ImportBaseline(bool FromGame)
 		{
 			Run(RethrowCurrentException);
 		}
-
 	}
 }

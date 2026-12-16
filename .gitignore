@@ -23,3 +23,8 @@
 
 # Local development notes.
 /Notice.md
+
+# Private documentation and verification output
+/docs/
+/.pipeline/
+__pycache__/

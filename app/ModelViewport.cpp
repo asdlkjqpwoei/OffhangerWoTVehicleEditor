@@ -25,13 +25,13 @@ namespace
 {
 	struct GpuVertex
 	{
-		Vector3 Position, Normal;
+			Vector3 Position, Normal;
 	};
 
 	struct alignas(16) GpuConstants
 	{
-		XMFLOAT4X4 Matrix;
-		XMFLOAT4 Color;
+			XMFLOAT4X4 Matrix;
+			XMFLOAT4 Color;
 	};
 
 	constexpr char ShaderSource[] = R"(
@@ -45,10 +45,18 @@ float4 PixelMain(PixelInput Input) : SV_TARGET { float Light = .58 + .42 * abs(d
 	com_ptr<ID3DBlob> Compile(char const* Entry, char const* Target)
 	{
 		com_ptr<ID3DBlob> Code, Error;
-		HRESULT Result =
-			D3DCompile(ShaderSource, sizeof(ShaderSource) - 1, "OffHanger.ArmorViewport", nullptr, nullptr,
-					   Entry, Target, D3DCOMPILE_ENABLE_STRICTNESS | D3DCOMPILE_OPTIMIZATION_LEVEL3, 0,
-					   Code.put(), Error.put());
+		HRESULT Result = D3DCompile(ShaderSource,
+			sizeof(ShaderSource) - 1,
+			"OffHanger.ArmorViewport",
+			nullptr,
+			nullptr,
+			Entry,
+			Target,
+			D3DCOMPILE_ENABLE_STRICTNESS | D3DCOMPILE_OPTIMIZATION_LEVEL3,
+			0,
+			Code.put(),
+			Error.put());
+
 		if (FAILED(Result) && Error)
 		{
 			throw std::runtime_error(
@@ -60,13 +68,6 @@ float4 PixelMain(PixelInput Input) : SV_TARGET { float Light = .58 + .42 * abs(d
 		return Code;
 	}
 } // namespace
-
-std::shared_ptr<ModelViewport> ModelViewport::Create()
-{
-	std::shared_ptr<ModelViewport> Result = std::shared_ptr<ModelViewport>(new ModelViewport);
-	Result->Initialize();
-	return Result;
-}
 
 void ModelViewport::Initialize()
 {
@@ -89,29 +90,45 @@ void ModelViewport::Initialize()
 	Panel.PointerWheelChanged(std::bind_front(&ModelViewport::HandlePointerWheelChanged, Weak));
 
 	D3D_FEATURE_LEVEL Level{};
-	HRESULT Result =
-		D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, D3D11_CREATE_DEVICE_BGRA_SUPPORT,
-						  nullptr, 0, D3D11_SDK_VERSION, Device.put(), &Level, Context.put());
+	HRESULT Result = D3D11CreateDevice(nullptr,
+		D3D_DRIVER_TYPE_HARDWARE,
+		nullptr,
+		D3D11_CREATE_DEVICE_BGRA_SUPPORT,
+		nullptr,
+		0,
+		D3D11_SDK_VERSION,
+		Device.put(),
+		&Level,
+		Context.put());
 
 	if (FAILED(Result))
 	{
-		check_hresult(D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_WARP, nullptr,
-										D3D11_CREATE_DEVICE_BGRA_SUPPORT, nullptr, 0, D3D11_SDK_VERSION,
-										Device.put(), &Level, Context.put()));
+		check_hresult(D3D11CreateDevice(nullptr,
+			D3D_DRIVER_TYPE_WARP,
+			nullptr,
+			D3D11_CREATE_DEVICE_BGRA_SUPPORT,
+			nullptr,
+			0,
+			D3D11_SDK_VERSION,
+			Device.put(),
+			&Level,
+			Context.put()));
 	}
 
 	com_ptr<ID3DBlob> VertexCode = Compile("VertexMain", "vs_4_0"),
 					  PixelCode = Compile("PixelMain", "ps_4_0");
-	check_hresult(Device->CreateVertexShader(VertexCode->GetBufferPointer(), VertexCode->GetBufferSize(),
-											 nullptr, VertexShader.put()));
-	check_hresult(Device->CreatePixelShader(PixelCode->GetBufferPointer(), PixelCode->GetBufferSize(),
-											nullptr, PixelShader.put()));
+	check_hresult(Device->CreateVertexShader(
+		VertexCode->GetBufferPointer(), VertexCode->GetBufferSize(), nullptr, VertexShader.put()));
+	check_hresult(Device->CreatePixelShader(
+		PixelCode->GetBufferPointer(), PixelCode->GetBufferSize(), nullptr, PixelShader.put()));
 	D3D11_INPUT_ELEMENT_DESC Elements[] = {
 		{"POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 0, D3D11_INPUT_PER_VERTEX_DATA, 0},
 		{"NORMAL", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 12, D3D11_INPUT_PER_VERTEX_DATA, 0}};
-	check_hresult(Device->CreateInputLayout(Elements, UINT(std::size(Elements)),
-											VertexCode->GetBufferPointer(), VertexCode->GetBufferSize(),
-											InputLayout.put()));
+	check_hresult(Device->CreateInputLayout(Elements,
+		UINT(std::size(Elements)),
+		VertexCode->GetBufferPointer(),
+		VertexCode->GetBufferSize(),
+		InputLayout.put()));
 	D3D11_BUFFER_DESC Buffer{};
 	Buffer.ByteWidth = sizeof(GpuConstants);
 	Buffer.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
@@ -124,8 +141,9 @@ void ModelViewport::Initialize()
 	check_hresult(Device->CreateRasterizerState(&Raster, Solid.put()));
 }
 
-void ModelViewport::HandlePointerMoved(std::weak_ptr<ModelViewport> const& Weak, IInspectable const&,
-									   Xaml::Input::PointerRoutedEventArgs const& Arguments)
+void ModelViewport::HandlePointerMoved(std::weak_ptr<ModelViewport> const& Weak,
+	IInspectable const&,
+	Xaml::Input::PointerRoutedEventArgs const& Arguments)
 {
 	if (std::shared_ptr<ModelViewport> Self = Weak.lock(); Self && Self->Dragging)
 	{
@@ -139,12 +157,14 @@ void ModelViewport::HandlePointerMoved(std::weak_ptr<ModelViewport> const& Weak,
 	}
 }
 
-void ModelViewport::HandlePointerPressed(std::weak_ptr<ModelViewport> const& Weak, IInspectable const&,
-										 Xaml::Input::PointerRoutedEventArgs const& Arguments)
+void ModelViewport::HandlePointerPressed(std::weak_ptr<ModelViewport> const& Weak,
+	IInspectable const&,
+	Xaml::Input::PointerRoutedEventArgs const& Arguments)
 {
 	if (std::shared_ptr<ModelViewport> Self = Weak.lock())
 	{
 		winrt::Microsoft::UI::Input::PointerPoint Point = Arguments.GetCurrentPoint(Self->Panel);
+
 		if (!Point.Properties().IsLeftButtonPressed())
 		{
 			return;
@@ -158,12 +178,14 @@ void ModelViewport::HandlePointerPressed(std::weak_ptr<ModelViewport> const& Wea
 	}
 }
 
-void ModelViewport::HandlePointerReleased(std::weak_ptr<ModelViewport> const& Weak, IInspectable const&,
-										  Xaml::Input::PointerRoutedEventArgs const& Arguments)
+void ModelViewport::HandlePointerReleased(std::weak_ptr<ModelViewport> const& Weak,
+	IInspectable const&,
+	Xaml::Input::PointerRoutedEventArgs const& Arguments)
 {
 	if (std::shared_ptr<ModelViewport> Self = Weak.lock(); Self && Self->Dragging)
 	{
 		winrt::Microsoft::UI::Input::PointerPoint Point = Arguments.GetCurrentPoint(Self->Panel);
+
 		if (Point.Properties().IsLeftButtonPressed())
 		{
 			return;
@@ -173,6 +195,7 @@ void ModelViewport::HandlePointerReleased(std::weak_ptr<ModelViewport> const& We
 		bool Click = std::hypot(Position.X - Self->PressX, Position.Y - Self->PressY) < 4;
 		Self->Dragging = false;
 		Self->Panel.ReleasePointerCapture(Arguments.Pointer());
+
 		if (Click)
 		{
 			Self->Pick(Position.X, Position.Y);
@@ -182,8 +205,9 @@ void ModelViewport::HandlePointerReleased(std::weak_ptr<ModelViewport> const& We
 	}
 }
 
-void ModelViewport::HandlePointerWheelChanged(std::weak_ptr<ModelViewport> const& Weak, IInspectable const&,
-											  Xaml::Input::PointerRoutedEventArgs const& Arguments)
+void ModelViewport::HandlePointerWheelChanged(std::weak_ptr<ModelViewport> const& Weak,
+	IInspectable const&,
+	Xaml::Input::PointerRoutedEventArgs const& Arguments)
 {
 	if (std::shared_ptr<ModelViewport> Self = Weak.lock())
 	{
@@ -214,29 +238,15 @@ void ModelViewport::StopDraggingIfAlive(std::weak_ptr<ModelViewport> const& Weak
 Vector3 ModelViewport::Eye() const
 {
 	return Center +
-		   Vector3{std::cos(Pitch) * std::sin(Yaw), std::sin(Pitch), std::cos(Pitch) * std::cos(Yaw)} *
-			   Distance;
-}
-
-void ModelViewport::Fit()
-{
-	if (!Geometry)
-	{
-		return;
-	}
-
-	Center = (Geometry->Minimum + Geometry->Maximum) * .5f;
-	Vector3 Extent = Geometry->Maximum - Geometry->Minimum;
-	Radius = std::max(.1f, std::sqrt(Vector3::Dot(Extent, Extent)) * .5f);
-	Distance = Radius * 2.8f;
-	Render();
+		Vector3{std::cos(Pitch) * std::sin(Yaw), std::sin(Pitch), std::cos(Pitch) * std::cos(Yaw)} * Distance;
 }
 
 XMMATRIX ModelViewport::ViewProjection() const
 {
 	Vector3 Camera = Eye();
 	XMMATRIX View = XMMatrixLookAtLH(XMVectorSet(Camera.X, Camera.Y, Camera.Z, 1),
-									 XMVectorSet(Center.X, Center.Y, Center.Z, 1), XMVectorSet(0, 1, 0, 0));
+		XMVectorSet(Center.X, Center.Y, Center.Z, 1),
+		XMVectorSet(0, 1, 0, 0));
 	float Aspect = float(std::max(1., Panel.ActualWidth()) / std::max(1., Panel.ActualHeight()));
 	return View * XMMatrixPerspectiveFovLH(XM_PIDIV4, Aspect, std::max(.001f, Radius * .001f), Radius * 200);
 }
@@ -258,20 +268,15 @@ void ModelViewport::Pick(float X, float Y)
 	XMFLOAT3 Start{}, Direction{};
 	XMStoreFloat3(&Start, Near);
 	XMStoreFloat3(&Direction, XMVector3Normalize(Far - Near));
-	std::vector<ArmorHit> Hits = VehicleModel::IntersectArmor(*Geometry, {Start.x, Start.y, Start.z},
-															  {Direction.x, Direction.y, Direction.z});
+	std::vector<ArmorHit> Hits = VehicleModel::IntersectArmor(
+		*Geometry, {Start.x, Start.y, Start.z}, {Direction.x, Direction.y, Direction.z});
 	SelectedMaterial = Hits.empty() ? UINT32_MAX : Hits[0].Material;
 	Render();
+
 	if (OnPicked)
 	{
 		OnPicked(SelectedMaterial);
 	}
-}
-
-void ModelViewport::SelectMaterial(uint32_t Index)
-{
-	SelectedMaterial = Index;
-	Render();
 }
 
 void ModelViewport::Render()
@@ -311,6 +316,7 @@ void ModelViewport::Render()
 			for (ModelViewport::DrawRange const& Range : Ranges)
 			{
 				Frame.Color = {1, 1, 1, 1};
+
 				if (Range.Material == SelectedMaterial)
 				{
 					Frame.Color = {1, .8f, .25f, 1};
@@ -319,7 +325,6 @@ void ModelViewport::Render()
 				Context->UpdateSubresource(Constants.get(), 0, nullptr, &Frame, 0, 0);
 				Context->Draw(Range.VertexCount, Range.FirstVertex);
 			}
-
 		}
 
 		check_hresult(SwapChain->Present(1, 0));
@@ -330,7 +335,6 @@ void ModelViewport::Render()
 		{
 			OnError(UiText::String(Error.message()));
 		}
-
 	}
 	catch (std::exception const& Error)
 	{
@@ -338,7 +342,6 @@ void ModelViewport::Render()
 		{
 			OnError(Error.what());
 		}
-
 	}
 }
 
@@ -346,6 +349,7 @@ void ModelViewport::Resize()
 {
 	UINT Width = UINT(std::max(1., Panel.ActualWidth() * Panel.CompositionScaleX()));
 	UINT Height = UINT(std::max(1., Panel.ActualHeight() * Panel.CompositionScaleY()));
+
 	if (Width == PixelWidth && Height == PixelHeight && SwapChain)
 	{
 		return;
@@ -399,9 +403,37 @@ void ModelViewport::Resize()
 	check_hresult(SwapChain.as<IDXGISwapChain2>()->SetMatrixTransform(&Scale));
 }
 
+std::shared_ptr<ModelViewport> ModelViewport::Create()
+{
+	std::shared_ptr<ModelViewport> Result = std::shared_ptr<ModelViewport>(new ModelViewport);
+	Result->Initialize();
+	return Result;
+}
+
+void ModelViewport::Fit()
+{
+	if (!Geometry)
+	{
+		return;
+	}
+
+	Center = (Geometry->Minimum + Geometry->Maximum) * .5f;
+	Vector3 Extent = Geometry->Maximum - Geometry->Minimum;
+	Radius = std::max(.1f, std::sqrt(Vector3::Dot(Extent, Extent)) * .5f);
+	Distance = Radius * 2.8f;
+	Render();
+}
+
+void ModelViewport::SelectMaterial(uint32_t Index)
+{
+	SelectedMaterial = Index;
+	Render();
+}
+
 void ModelViewport::SetActive(bool Enabled)
 {
 	Active = Enabled;
+
 	if (Enabled)
 	{
 		Render();
@@ -414,13 +446,13 @@ void ModelViewport::SetMesh(std::shared_ptr<Mesh> Input)
 
 	for (MeshTriangle const& Triangle : Input->Triangles)
 	{
-		Vector3 Normal = Vector3::Normalized(Vector3::Cross(Triangle.Positions[1] - Triangle.Positions[0],
-															Triangle.Positions[2] - Triangle.Positions[0]));
+		Vector3 Normal = Vector3::Normalized(Vector3::Cross(
+			Triangle.Positions[1] - Triangle.Positions[0], Triangle.Positions[2] - Triangle.Positions[0]));
+
 		for (size_t Corner = 0; Corner < 3; ++Corner)
 		{
 			ByMaterial.at(Triangle.Material).push_back({Triangle.Positions[Corner], Normal});
 		}
-
 	}
 
 	std::vector<GpuVertex> Data;

@@ -15,6 +15,7 @@ static std::string FormatNumber(double Number)
 static std::string FormatNumbers(std::vector<double> const& Numbers)
 {
 	std::string Result;
+
 	for (double Number : Numbers)
 	{
 		Result += (Result.empty() ? "" : " ") + FormatNumber(Number);
@@ -29,11 +30,10 @@ static bool HasTaxonomyTag(std::string const& Tags, std::string const& Token)
 	{
 		if ((!At || std::isspace(static_cast<unsigned char>(Tags[At - 1]))) &&
 			(At + Token.size() == Tags.size() ||
-			 std::isspace(static_cast<unsigned char>(Tags[At + Token.size()]))))
+				std::isspace(static_cast<unsigned char>(Tags[At + Token.size()]))))
 		{
 			return true;
 		}
-
 	}
 
 	return false;
@@ -47,7 +47,6 @@ static void IndexFieldRules(YAML::Node const& Source, std::unordered_map<std::st
 		{
 			Target.emplace(Entry.first.as<std::string>(), Entry.second);
 		}
-
 	}
 }
 
@@ -75,8 +74,8 @@ static std::vector<double> ParseNumbers(std::string const& Text)
 	return Values;
 }
 
-static void ReadMechanismFlags(bool& Clip, bool& Burst, bool& Automatic, bool& Double, Section const& Node,
-							   bool InGun)
+static void ReadMechanismFlags(
+	bool& Clip, bool& Burst, bool& Automatic, bool& Double, Section const& Node, bool InGun)
 {
 	std::string Name = TextUtils::Lower(Node.Name);
 	InGun |= Name == "guns";
@@ -107,13 +106,13 @@ int Vehicle::ClassFromTags(std::string const& Tags)
 {
 	static std::string_view const Classes[] = {"lighttank", "mediumtank", "heavytank", "at-spg", "spg"};
 	std::string Text = TextUtils::Lower(Tags);
+
 	for (int Index = 0; Index < 5; ++Index)
 	{
 		if (Text.find(Classes[Index]) != Text.npos)
 		{
 			return Index + 1;
 		}
-
 	}
 
 	return 0;
@@ -124,8 +123,8 @@ VehicleListing const& VehicleListIndex::At(size_t Index) const
 	return Entries.at(Index);
 }
 
-void VehicleListIndex::Refresh(Catalog const& Catalogue, VehicleWorkspace& Workspace,
-							   ParameterDefinitions const& Rules)
+void VehicleListIndex::Refresh(
+	Catalog const& Catalogue, VehicleWorkspace& Workspace, ParameterDefinitions const& Rules)
 {
 	if (Source == &Catalogue && Data == Catalogue.GetVehicles().data() && Revision == Workspace.Revision() &&
 		Entries.size() == Catalogue.GetVehicles().size())
@@ -145,10 +144,9 @@ void VehicleListIndex::Refresh(Catalog const& Catalogue, VehicleWorkspace& Works
 
 		if (!Ready[Family])
 		{
-			Section* Metadata =
-				Subject.ListPath.empty()
-					? nullptr
-					: Workspace.Document(Subject.ListPath).Current.GetRoot().Child(Subject.Model);
+			Section* Metadata = Subject.ListPath.empty()
+				? nullptr
+				: Workspace.Document(Subject.ListPath).Current.GetRoot().Child(Subject.Model);
 			VehicleListing& Entry = Entries[Family];
 			Entry.Tier = Subject.Tier;
 
@@ -173,16 +171,17 @@ void VehicleListIndex::Refresh(Catalog const& Catalogue, VehicleWorkspace& Works
 		Entry.Index = Index;
 		Entry.Family = Family;
 		Entry.Search = TextUtils::Lower(Vehicle.Name + " " + Vehicle.DisplayName + " " + Entry.Tags + " " +
-										std::to_string(Entry.Tier) + " " + std::to_string(Vehicle.TypeCd) +
-										" " + std::to_string(Subject.TypeCd));
+			std::to_string(Entry.Tier) + " " + std::to_string(Vehicle.TypeCd) + " " +
+			std::to_string(Subject.TypeCd));
 		Entries[Index] = std::move(Entry);
 	}
 
 	for (int Order = 0; Order < 3; ++Order)
 	{
 		Orders[Order] = Catalogue.Search("");
-		Catalogue.SortForDisplay(Orders[Order], Order,
-								 std::bind_front(&VehicleListIndex::DisplayTier, this, std::cref(Catalogue)));
+		Catalogue.SortForDisplay(Orders[Order],
+			Order,
+			std::bind_front(&VehicleListIndex::DisplayTier, this, std::cref(Catalogue)));
 	}
 
 	Source = &Catalogue;
@@ -194,21 +193,21 @@ bool VehicleListIndex::Matches(size_t Index, VehicleFilter const& Filter) const
 {
 	VehicleListing const& Entry = Entries.at(Index);
 	return (Filter.Nation < 0 || Source->GetVehicles()[Entry.Family].NationId == Filter.Nation) &&
-		   (!Filter.Tier || Entry.Tier == Filter.Tier) && (!Filter.Class || Entry.Class == Filter.Class) &&
-		   Entry.Category.MatchesFilter(Filter.Kind) &&
-		   (Filter.Search.empty() || Entry.Search.find(TextUtils::Lower(Filter.Search)) != Entry.Search.npos);
+		(!Filter.Tier || Entry.Tier == Filter.Tier) && (!Filter.Class || Entry.Class == Filter.Class) &&
+		Entry.Category.MatchesFilter(Filter.Kind) &&
+		(Filter.Search.empty() || Entry.Search.find(TextUtils::Lower(Filter.Search)) != Entry.Search.npos);
 }
 
 std::vector<size_t> VehicleListIndex::Select(VehicleFilter const& Filter) const
 {
 	std::vector<size_t> Result;
+
 	for (unsigned long long Index : Orders[std::clamp(Filter.Order, 0, 2)])
 	{
 		if (Matches(Index, Filter))
 		{
 			Result.push_back(Index);
 		}
-
 	}
 
 	return Result;
@@ -221,18 +220,20 @@ int VehicleListIndex::DisplayTier(Catalog const& Catalogue, Vehicle const& Vehic
 
 class ParameterDefinitions::EditorFieldFilter
 {
-	std::unordered_map<std::string, YAML::Node> const& FieldRules;
+		std::unordered_map<std::string, YAML::Node> const& FieldRules;
 
-public:
-	explicit EditorFieldFilter(std::unordered_map<std::string, YAML::Node> const& Rules) : FieldRules(Rules)
-	{
-	}
+	public:
+		explicit EditorFieldFilter(std::unordered_map<std::string, YAML::Node> const& Rules)
+			: FieldRules(Rules)
+		{
+		}
 
-	bool operator()(Section const& Node, std::string const& DisplayPath, DocumentScope const& Scope) const;
+		bool operator()(
+			Section const& Node, std::string const& DisplayPath, DocumentScope const& Scope) const;
 };
 
-bool ParameterDefinitions::EditorFieldFilter::operator()(Section const& Node, std::string const& DisplayPath,
-														 DocumentScope const& Scope) const
+bool ParameterDefinitions::EditorFieldFilter::operator()(
+	Section const& Node, std::string const& DisplayPath, DocumentScope const& Scope) const
 {
 	if (Scope.Component == "radios" || Scope.Component == "fuelTanks")
 	{
@@ -241,16 +242,28 @@ bool ParameterDefinitions::EditorFieldFilter::operator()(Section const& Node, st
 
 	std::string Path = TextUtils::Lower(DisplayPath);
 
-	for (char const* Token :
-		 {"/models", "/hittester", "/customization", "/traces", "/spline", "/exhaust", "/swinging", "/emblem",
-		  "/armor/", "/turretpositions", "/physicaltracks", "/tracknodes", "/tracks/", "/wheels",
-		  "/groundnodes", "/aodecals", "/camouflage/"})
+	for (char const* Token : {"/models",
+			 "/hittester",
+			 "/customization",
+			 "/traces",
+			 "/spline",
+			 "/exhaust",
+			 "/swinging",
+			 "/emblem",
+			 "/armor/",
+			 "/turretpositions",
+			 "/physicaltracks",
+			 "/tracknodes",
+			 "/tracks/",
+			 "/wheels",
+			 "/groundnodes",
+			 "/aodecals",
+			 "/camouflage/"})
 	{
 		if (Path.find(Token) != Path.npos)
 		{
 			return false;
 		}
-
 	}
 
 	return !Node.Children.empty() || FieldRules.contains(Node.Name) || Path.find("/mechanics/") != Path.npos;
@@ -270,13 +283,13 @@ ParameterDefinitions::ParameterDefinitions(FileSystem::path const& Path) : Defin
 	{
 		YAML::Node Data = YamlFile::Read(Evidence, 2 * 1024 * 1024);
 		std::unordered_map<std::string, std::string> Sources;
+
 		if (YAML::Node Entries = Data["sources"]; Entries.IsMap())
 		{
 			for (YAML::detail::iterator_value Entry : Entries)
 			{
 				Sources.emplace(Entry.first.as<std::string>(), Entry.second.as<std::string>());
 			}
-
 		}
 
 		if (YAML::Node Entries = Data["vehicles"]; Entries.IsMap())
@@ -286,16 +299,15 @@ ParameterDefinitions::ParameterDefinitions(FileSystem::path const& Path) : Defin
 				decltype(Sources)::const_iterator Source =
 					Sources.find(Entry.second["source"].as<std::string>(""));
 				Availability.emplace(Entry.first.as<std::string>(),
-									 AvailabilityRecord{Entry.second["status"].as<std::string>("unverified"),
-														Source != Sources.end() ? Source->second : ""});
+					AvailabilityRecord{Entry.second["status"].as<std::string>("unverified"),
+						Source != Sources.end() ? Source->second : ""});
 			}
-
 		}
-
 	}
 
 	IndexFieldRules(Definitions["fields"], FieldRules);
 	IndexFieldRules(Definitions["mechanic_fields"], MechanicRules);
+
 	for (YAML::detail::iterator_value Entry : Definitions["mechanic_modifiers"])
 	{
 		ModifierRules.emplace(TextUtils::Lower(Entry.first.as<std::string>()), Entry.second);
@@ -310,8 +322,8 @@ ParameterDefinitions::ParameterDefinitions(FileSystem::path const& Path) : Defin
 	CompileTaxonomyRule("other", OtherRule);
 }
 
-std::vector<ParameterInfo> ParameterDefinitions::Build(VehicleWorkspace& Workspace, Vehicle const& Vehicle,
-													   bool Chinese) const
+std::vector<ParameterInfo> ParameterDefinitions::Build(
+	VehicleWorkspace& Workspace, Vehicle const& Vehicle, bool Chinese) const
 {
 	std::vector<ParameterInfo> Result;
 
@@ -327,6 +339,7 @@ std::vector<ParameterInfo> ParameterDefinitions::Build(VehicleWorkspace& Workspa
 		DataSection const& Document = Workspace.Document(Field.Document).Current;
 		Section const& Node = VehicleWorkspace::Resolve(Document, Field.Address);
 		YAML::Node Rule(YAML::NodeType::Undefined);
+
 		if (decltype(FieldRules)::const_iterator Found = FieldRules.find(Node.Name);
 			Found != FieldRules.end())
 		{
@@ -340,7 +353,6 @@ std::vector<ParameterInfo> ParameterDefinitions::Build(VehicleWorkspace& Workspa
 			{
 				Rule.reset(Found->second);
 			}
-
 		}
 
 		if (!Rule)
@@ -361,7 +373,6 @@ std::vector<ParameterInfo> ParameterDefinitions::Build(VehicleWorkspace& Workspa
 					continue;
 				}
 			}
-
 		}
 
 		if (Field.Value.empty())
@@ -388,7 +399,6 @@ std::vector<ParameterInfo> ParameterDefinitions::Build(VehicleWorkspace& Workspa
 				Modifier.reset(Found->second);
 				CategoryName = Modifier["category"].as<std::string>();
 			}
-
 		}
 
 		decltype(FieldOverrides)::const_iterator Overrides = FieldOverrides.find(Node.Name);
@@ -416,14 +426,13 @@ std::vector<ParameterInfo> ParameterDefinitions::Build(VehicleWorkspace& Workspa
 				Rule.reset(Override);
 				break;
 			}
-
 		}
 
 		char const* Language = Chinese ? "zh" : "en";
 		std::string Label = Rule && Rule[Language] ? Rule[Language].as<std::string>() : Node.Name;
 		std::string Help = Rule && Rule[Chinese ? "help_zh" : "help_en"]
-							   ? Rule[Chinese ? "help_zh" : "help_en"].as<std::string>()
-							   : Definitions[Chinese ? "fallback_zh" : "fallback_en"].as<std::string>();
+			? Rule[Chinese ? "help_zh" : "help_en"].as<std::string>()
+			: Definitions[Chinese ? "fallback_zh" : "fallback_en"].as<std::string>();
 
 		if (Modifier.IsMap())
 		{
@@ -453,11 +462,10 @@ std::vector<ParameterInfo> ParameterDefinitions::Build(VehicleWorkspace& Workspa
 				YAML::Node Group = Definitions["mechanic_names"][Names[Index + 1].Name];
 				DisplayField.Module = Group ? Group[Language].as<std::string>() : Names[Index + 1].Name;
 			}
-
 		}
 
-		ParameterInfo Info{std::move(DisplayField), std::move(CategoryName), std::move(Label),
-						   std::move(Help)};
+		ParameterInfo Info{
+			std::move(DisplayField), std::move(CategoryName), std::move(Label), std::move(Help)};
 
 		if (Node.Name == "rate" && (Path.find("/clip/") != Path.npos || Path.find("/burst/") != Path.npos))
 		{
@@ -465,7 +473,7 @@ std::vector<ParameterInfo> ParameterDefinitions::Build(VehicleWorkspace& Workspa
 			Info.Label = Definitions["presentation"]["shot_interval"][Language].as<std::string>();
 			Info.Help = Definitions["presentation"]["shot_interval"][Chinese ? "help_zh" : "help_en"]
 							.as<std::string>() +
-						"\n" + Field.DisplayPath;
+				"\n" + Field.DisplayPath;
 		}
 
 		if (Node.Name == "reloadTime")
@@ -485,7 +493,6 @@ std::vector<ParameterInfo> ParameterDefinitions::Build(VehicleWorkspace& Workspa
 					Magazine |= Shared.Child("clip") != nullptr;
 					Automatic |= Shared.Child("autoreload") != nullptr;
 				}
-
 			}
 
 			if (Magazine && !Automatic && Path.find("/autoreload/") == Path.npos)
@@ -500,18 +507,17 @@ std::vector<ParameterInfo> ParameterDefinitions::Build(VehicleWorkspace& Workspa
 				Total.Label = Definitions["presentation"]["total_autoreload"][Language].as<std::string>();
 				Total.Help = Definitions["presentation"]["total_autoreload"][Chinese ? "help_zh" : "help_en"]
 								 .as<std::string>() +
-							 "\n" + Field.DisplayPath;
+					"\n" + Field.DisplayPath;
 				Result.push_back(std::move(Total));
 			}
-
 		}
 
 		if (Node.Name == "minPitch" || Node.Name == "maxPitch")
 		{
 			std::vector<double> Numbers = ParseNumbers(Field.Value);
 			bool Profile = Numbers.size() >= 4 && Numbers.size() % 2 == 0 &&
-						   std::abs(Numbers.front()) < 1e-6 &&
-						   std::abs(Numbers[Numbers.size() - 2] - 1) < 1e-6;
+				std::abs(Numbers.front()) < 1e-6 && std::abs(Numbers[Numbers.size() - 2] - 1) < 1e-6;
+
 			for (size_t Index = 2; Profile && Index < Numbers.size(); Index += 2)
 			{
 				Profile &= Numbers[Index] >= Numbers[Index - 2] && Numbers[Index] <= 1;
@@ -520,6 +526,7 @@ std::vector<ParameterInfo> ParameterDefinitions::Build(VehicleWorkspace& Workspa
 			if (Profile || Numbers.size() == 1)
 			{
 				std::map<double, std::vector<size_t>> Groups;
+
 				for (size_t Index = Profile ? 1 : 0; Index < Numbers.size(); Index += 2)
 				{
 					Groups[Numbers[Index]].push_back(Index);
@@ -538,8 +545,7 @@ std::vector<ParameterInfo> ParameterDefinitions::Build(VehicleWorkspace& Workspa
 
 					if (Groups.size() > 1)
 					{
-						AngleInfo.Label +=
-							" · " + std::to_string(Indices.size()) +
+						AngleInfo.Label += " · " + std::to_string(Indices.size()) +
 							Definitions["presentation"]["angle_nodes"][Language].as<std::string>();
 					}
 
@@ -551,7 +557,6 @@ std::vector<ParameterInfo> ParameterDefinitions::Build(VehicleWorkspace& Workspa
 
 				continue;
 			}
-
 		}
 
 		Result.push_back(std::move(Info));
@@ -565,8 +570,8 @@ std::string ParameterDefinitions::Category(VehicleValue const& Field) const
 	return CategoryForPath(Field, TextUtils::Lower(Field.DisplayPath));
 }
 
-VehicleCategory ParameterDefinitions::Classify(Vehicle const& Vehicle, Section const* Metadata,
-											   Catalog const* Catalogue) const
+VehicleCategory ParameterDefinitions::Classify(
+	Vehicle const& Vehicle, Section const* Metadata, Catalog const* Catalogue) const
 {
 	if (::Vehicle const* Base = Catalogue ? Catalogue->ModeBase(Vehicle) : nullptr)
 	{
@@ -587,6 +592,7 @@ VehicleCategory ParameterDefinitions::Classify(Vehicle const& Vehicle, Section c
 	std::string Name = TextUtils::Lower(Vehicle.Model),
 				Tags = TextUtils::Lower(Metadata ? Metadata->Text("tags", Vehicle.Tags) : Vehicle.Tags);
 	std::string DisplayName = TextUtils::Lower(Vehicle.DisplayName);
+
 	if (TextUtils::Lower(Vehicle.Name).find("7x7") != std::string::npos || Name.find("7x7") != Name.npos ||
 		DisplayName.find("7x7") != DisplayName.npos)
 	{
@@ -628,6 +634,7 @@ VehicleCategory ParameterDefinitions::Classify(Vehicle const& Vehicle, Section c
 	bool Premium = Tags.find("premium") != Tags.npos;
 	bool Reward = Tags.find("special") != Tags.npos || Tags.find("reward") != Tags.npos;
 	Section const* Price = Metadata ? Metadata->Child("price") : nullptr;
+
 	if (Reward || (Premium && Price && !Price->Child("gold")))
 	{
 		return {"reward", false, Status, Source};
@@ -651,6 +658,7 @@ std::string ParameterDefinitions::Mechanism(DataSection const& Document)
 	bool Clip{}, Burst{}, Automatic{}, Double{};
 
 	ReadMechanismFlags(Clip, Burst, Automatic, Double, Document.GetRoot(), false);
+
 	if (Double)
 	{
 		return "double";
@@ -682,6 +690,7 @@ std::string ParameterDefinitions::DisplayValue(ParameterInfo const& Info, std::s
 	}
 
 	std::vector<double> Values = ParseNumbers(Stored);
+
 	if (Info.Transform == ParameterTransform::ShotInterval)
 	{
 		return FormatNumber(60.0 / Values.at(0));
@@ -697,8 +706,8 @@ std::string ParameterDefinitions::DisplayValue(ParameterInfo const& Info, std::s
 	return FormatNumber(Info.InvertAngleSign ? -Angle : Angle);
 }
 
-std::string ParameterDefinitions::StoredValue(ParameterInfo const& Info, std::string const& Input,
-											  std::string const& Current)
+std::string ParameterDefinitions::StoredValue(
+	ParameterInfo const& Info, std::string const& Input, std::string const& Current)
 {
 	if (Info.Transform == ParameterTransform::Raw)
 	{
@@ -706,6 +715,7 @@ std::string ParameterDefinitions::StoredValue(ParameterInfo const& Info, std::st
 	}
 
 	std::vector<double> InputValues = ParseNumbers(Input);
+
 	if (InputValues.size() != 1)
 	{
 		throw std::runtime_error("Enter one numeric value");
@@ -728,6 +738,7 @@ std::string ParameterDefinitions::StoredValue(ParameterInfo const& Info, std::st
 	if (Info.Transform == ParameterTransform::TotalReload)
 	{
 		double Total = std::accumulate(Values.begin(), Values.end(), 0.0);
+
 		if (Number <= 0 || Total <= 0)
 		{
 			throw std::runtime_error("Reload duration must be positive");
@@ -737,7 +748,6 @@ std::string ParameterDefinitions::StoredValue(ParameterInfo const& Info, std::st
 		{
 			Value *= Number / Total;
 		}
-
 	}
 	else
 	{
@@ -750,14 +760,13 @@ std::string ParameterDefinitions::StoredValue(ParameterInfo const& Info, std::st
 		{
 			Values.at(Index) = Info.InvertAngleSign ? -Number : Number;
 		}
-
 	}
 
 	return FormatNumbers(Values);
 }
 
-std::string ParameterDefinitions::CategoryForPath(VehicleValue const& Field,
-												  std::string const& LowerPath) const
+std::string ParameterDefinitions::CategoryForPath(
+	VehicleValue const& Field, std::string const& LowerPath) const
 {
 	if (LowerPath == "/hull/maxhealth")
 	{
@@ -772,13 +781,13 @@ std::string ParameterDefinitions::CategoryForPath(VehicleValue const& Field,
 	if (LowerPath.find("/mechanics/") != LowerPath.npos)
 	{
 		std::string Leaf = LowerPath.substr(LowerPath.find_last_of('/') + 1);
+
 		for (YAML::detail::iterator_value Rule : Definitions["mechanic_field_categories"])
 		{
 			if (Leaf == Rule.first.as<std::string>())
 			{
 				return Rule.second.as<std::string>();
 			}
-
 		}
 
 		for (YAML::detail::iterator_value Rule : Definitions["mechanic_categories"])
@@ -787,7 +796,6 @@ std::string ParameterDefinitions::CategoryForPath(VehicleValue const& Field,
 			{
 				return Rule.second.as<std::string>();
 			}
-
 		}
 
 		return "vehicle";
@@ -827,9 +835,11 @@ void ParameterDefinitions::CompileTaxonomyRule(char const* Name, TaxonomyRule& R
 	ReadTaxonomyTokens(Node, "display_prefixes", Rule.Prefixes);
 }
 
-bool ParameterDefinitions::MatchesTaxonomyRule(std::string const& Name, std::string const& Tags,
-											   std::string const& DisplayName, bool Extension,
-											   TaxonomyRule const& Rule) const
+bool ParameterDefinitions::MatchesTaxonomyRule(std::string const& Name,
+	std::string const& Tags,
+	std::string const& DisplayName,
+	bool Extension,
+	TaxonomyRule const& Rule) const
 {
 	for (std::string const& Token : Rule.Suffixes)
 	{
@@ -837,7 +847,6 @@ bool ParameterDefinitions::MatchesTaxonomyRule(std::string const& Name, std::str
 		{
 			return true;
 		}
-
 	}
 
 	for (std::string const& Token : Rule.Names)
@@ -846,7 +855,6 @@ bool ParameterDefinitions::MatchesTaxonomyRule(std::string const& Name, std::str
 		{
 			return true;
 		}
-
 	}
 
 	for (std::string const& Token : Rule.Tags)
@@ -855,7 +863,6 @@ bool ParameterDefinitions::MatchesTaxonomyRule(std::string const& Name, std::str
 		{
 			return true;
 		}
-
 	}
 
 	// Enabled extension packs can register playable ports with their original test flags intact.
@@ -867,9 +874,7 @@ bool ParameterDefinitions::MatchesTaxonomyRule(std::string const& Name, std::str
 			{
 				return true;
 			}
-
 		}
-
 	}
 
 	for (std::string const& Token : Rule.Prefixes)
@@ -878,7 +883,6 @@ bool ParameterDefinitions::MatchesTaxonomyRule(std::string const& Name, std::str
 		{
 			return true;
 		}
-
 	}
 
 	return false;

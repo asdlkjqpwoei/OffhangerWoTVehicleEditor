@@ -5,6 +5,7 @@
 static Section const& FirstComponent(Section const& Root, std::string const& Group)
 {
 	Section const* Section = Root.Child(Group);
+
 	if (!Section || Section->Children.empty())
 	{
 		throw std::runtime_error("Missing stock module group: " + Group);
@@ -16,6 +17,7 @@ static Section const& FirstComponent(Section const& Root, std::string const& Gro
 static ValuePtr MakeZeroList(size_t Count)
 {
 	ValuePtr List = Value::MakeList();
+
 	for (size_t Index = 0; Index < Count; ++Index)
 	{
 		List->Items.push_back(Value::Number(0));
@@ -43,12 +45,121 @@ static Section MergeComponent(Section Base, Section const& Local)
 		{
 			*It = MergeComponent(*It, C);
 		}
-
 	}
 
 	Base.Name = Local.Name;
 
 	return Base;
+}
+
+uint32_t VehicleFactory::AppendStockComponent(Vehicle const& V,
+	Bytes& Components,
+	StockVehicle& Stock,
+	Section const& Local,
+	std::string const& Group,
+	int Type)
+{
+	uint16_t Id = ComponentId(V, Group, Local);
+	BinaryData::Put16(Components, Id);
+	uint32_t Cd = (uint32_t(Id) << 8) | (uint32_t(V.NationId) << 4) | Type;
+	Stock.ModuleCDs.push_back(Cd);
+	return Cd;
+}
+
+uint16_t VehicleFactory::ComponentId(Vehicle const& V, std::string const& Group, Section const& Local)
+{
+	std::string Id = Local.Text("id");
+
+	if (Id.empty())
+	{
+		for (Section const* Table : ComponentTables(V, Group))
+		{
+			Section const* Ids = Table->Child("ids");
+
+			if (Ids)
+			{
+				if (Section const* Item = Ids->Child(Local.Name))
+				{
+					Id = Item->Value;
+				}
+			}
+
+			if (Id.empty())
+			{
+				if (Section const* Item = Table->Child(Local.Name))
+				{
+					Id = Item->Text("id");
+				}
+			}
+
+			if (!Id.empty())
+			{
+				break;
+			}
+		}
+	}
+
+	if (Id.empty())
+	{
+		throw std::runtime_error("No declared module id: " + Group + "/" + Local.Name);
+	}
+
+	unsigned long N = std::stoul(Id);
+
+	if (N > 65535)
+	{
+		throw std::runtime_error("Module id exceeds supported range");
+	}
+
+	bool Body = !Local.Children.empty();
+
+	for (Section const* Table : ComponentTables(V, Group))
+	{
+		if (Section const* Item = Table->Child(Local.Name))
+		{
+			Body |= !Item->Children.empty();
+		}
+
+		if (Section const* Shared = Table->Child("shared"))
+		{
+			if (Section const* Item = Shared->Child(Local.Name))
+			{
+				Body |= !Item->Children.empty();
+			}
+		}
+	}
+
+	if (!Body)
+	{
+		throw std::runtime_error("Module has an id but no usable definition: " + Local.Name);
+	}
+
+	return uint16_t(N);
+}
+
+std::vector<Section const*> VehicleFactory::ComponentTables(Vehicle const& V, std::string const& Group)
+{
+	unsigned long long Marker = V.DefinitionPath.find("scripts/item_defs/vehicles/");
+	std::string Prefix = Marker == V.DefinitionPath.npos ? "" : V.DefinitionPath.substr(0, Marker);
+	std::vector<Section const*> Result;
+	std::vector<std::string> Paths;
+
+	if (!Prefix.empty())
+	{
+		Paths.push_back(Prefix + "scripts/item_defs/vehicles/" + V.Nation + "/components/" + Group + ".xml");
+	}
+
+	Paths.push_back("scripts/item_defs/vehicles/" + V.Nation + "/components/" + Group + ".xml");
+
+	for (std::string const& Path : Paths)
+	{
+		if (SourceCatalog.GetResources().Find(Path))
+		{
+			Result.push_back(&Document(Path).GetRoot());
+		}
+	}
+
+	return Result;
 }
 
 StockVehicle VehicleFactory::Stock(Vehicle const& V)
@@ -66,6 +177,7 @@ StockVehicle VehicleFactory::Stock(Vehicle const& V)
 		Supply && SourceCatalog.GetResources().Find(SlotPath))
 	{
 		Section const* Slots = Document(SlotPath).GetRoot().Child("slots");
+
 		if (!Slots)
 		{
 			throw std::runtime_error("Supply slot type table has no slots");
@@ -85,6 +197,7 @@ StockVehicle VehicleFactory::Stock(Vehicle const& V)
 				{
 					Found = true;
 					std::string Type = Slot.Text("type");
+
 					if (Type == "optionalDevice")
 					{
 						++Stock.DeviceSlots;
@@ -103,28 +216,23 @@ StockVehicle VehicleFactory::Stock(Vehicle const& V)
 							{
 								++Stock.BoosterSlots;
 							}
-
 						}
-
 					}
 
 					break;
 				}
-
 			}
 
 			if (!Found)
 			{
 				throw std::runtime_error("Unknown supply slot id: " + Id);
 			}
-
 		}
 
 		if (Stock.EquipmentSlots > 64 || Stock.BoosterSlots > 64 || Stock.DeviceSlots > 64)
 		{
 			throw std::runtime_error("Vehicle supply slot count exceeds limits");
 		}
-
 	}
 
 	if (Section const* Builtins = Root.Child("builtins");
@@ -153,45 +261,42 @@ StockVehicle VehicleFactory::Stock(Vehicle const& V)
 						{
 							Priority = std::stoi(Tag.substr(17));
 						}
-
 					}
+
 					if (!Id.empty())
 					{
 						Required.emplace_back(Priority, (uint32_t(std::stoul(Id)) << 8) | 11);
 					}
-
 				}
 				else
 				{
 					throw std::runtime_error("Required built-in equipment is absent: " + Name);
 				}
-
 			}
 
 			std::sort(Required.begin(), Required.end());
+
 			for (const std::pair<int, unsigned int>& Pair : Required)
 			{
 				unsigned const int& Cd = Pair.second;
 
 				Stock.BuiltinEquipment.push_back(Cd);
 			}
-
 		}
 		else
 		{
 			throw std::runtime_error("Missing equipment definitions for this vehicle's built-in equipment");
 		}
-
 	}
 
 	Section const* Crew = Root.Child("crew");
+
 	if (Crew)
 	{
 		for (Section const& Role : Crew->Children)
 		{
 			Stock.Roles.push_back(Role.Name);
 		}
-
 	}
 
 	Bytes Components;
@@ -204,6 +309,7 @@ StockVehicle VehicleFactory::Stock(Vehicle const& V)
 	for (int Slot = 0;; ++Slot)
 	{
 		Section const* TurretGroup = Root.Child("turrets" + std::to_string(Slot));
+
 		if (!TurretGroup)
 		{
 			break;
@@ -217,6 +323,7 @@ StockVehicle VehicleFactory::Stock(Vehicle const& V)
 		Section const& Turret = TurretGroup->Children.front();
 		uint32_t Tcd = AppendStockComponent(V, Components, Stock, Turret, "turrets", 3);
 		Section const* Guns = Turret.Child("guns");
+
 		if (!Guns || Guns->Children.empty())
 		{
 			throw std::runtime_error("Stock turret has no gun");
@@ -247,6 +354,7 @@ StockVehicle VehicleFactory::Stock(Vehicle const& V)
 				}
 
 				int ClipSize = 1;
+
 				if (Section* Clip = Gun.Child("clip"))
 				{
 					ClipSize = std::max(1, std::stoi(Clip->Text("count", "1")));
@@ -276,11 +384,8 @@ StockVehicle VehicleFactory::Stock(Vehicle const& V)
 					Stock.Ammunition[I].second = Count;
 					Remaining -= Count;
 				}
-
 			}
-
 		}
-
 	}
 
 	if (Stock.TurretGunCDs.empty())
@@ -290,6 +395,7 @@ StockVehicle VehicleFactory::Stock(Vehicle const& V)
 
 	uint8_t Header = uint8_t((V.NationId << 4) | 1 | (V.Id > 255 ? 2 : 0));
 	Stock.Descriptor = {Header, uint8_t(V.Id)};
+
 	if (V.Id > 255)
 	{
 		Stock.Descriptor.push_back(uint8_t(V.Id >> 8));
@@ -301,125 +407,18 @@ StockVehicle VehicleFactory::Stock(Vehicle const& V)
 	return Stock;
 }
 
-uint32_t VehicleFactory::AppendStockComponent(Vehicle const& V, Bytes& Components, StockVehicle& Stock,
-											  Section const& Local, std::string const& Group, int Type)
-{
-	uint16_t Id = ComponentId(V, Group, Local);
-	BinaryData::Put16(Components, Id);
-	uint32_t Cd = (uint32_t(Id) << 8) | (uint32_t(V.NationId) << 4) | Type;
-	Stock.ModuleCDs.push_back(Cd);
-	return Cd;
-}
-
-uint16_t VehicleFactory::ComponentId(Vehicle const& V, std::string const& Group, Section const& Local)
-{
-	std::string Id = Local.Text("id");
-
-	if (Id.empty())
-	{
-		for (Section const* Table : ComponentTables(V, Group))
-		{
-			Section const* Ids = Table->Child("ids");
-			if (Ids)
-			{
-				if (Section const* Item = Ids->Child(Local.Name))
-				{
-					Id = Item->Value;
-				}
-
-			}
-
-			if (Id.empty())
-			{
-				if (Section const* Item = Table->Child(Local.Name))
-				{
-					Id = Item->Text("id");
-				}
-
-			}
-
-			if (!Id.empty())
-			{
-				break;
-			}
-
-		}
-
-	}
-
-	if (Id.empty())
-	{
-		throw std::runtime_error("No declared module id: " + Group + "/" + Local.Name);
-	}
-
-	unsigned long N = std::stoul(Id);
-	if (N > 65535)
-	{
-		throw std::runtime_error("Module id exceeds supported range");
-	}
-
-	bool Body = !Local.Children.empty();
-
-	for (Section const* Table : ComponentTables(V, Group))
-	{
-		if (Section const* Item = Table->Child(Local.Name))
-		{
-			Body |= !Item->Children.empty();
-		}
-
-		if (Section const* Shared = Table->Child("shared"))
-		{
-			if (Section const* Item = Shared->Child(Local.Name))
-			{
-				Body |= !Item->Children.empty();
-			}
-
-		}
-
-	}
-
-	if (!Body)
-	{
-		throw std::runtime_error("Module has an id but no usable definition: " + Local.Name);
-	}
-
-	return uint16_t(N);
-}
-
-std::vector<Section const*> VehicleFactory::ComponentTables(Vehicle const& V, std::string const& Group)
-{
-	unsigned long long Marker = V.DefinitionPath.find("scripts/item_defs/vehicles/");
-	std::string Prefix = Marker == V.DefinitionPath.npos ? "" : V.DefinitionPath.substr(0, Marker);
-	std::vector<Section const*> Result;
-	std::vector<std::string> Paths;
-	if (!Prefix.empty())
-	{
-		Paths.push_back(Prefix + "scripts/item_defs/vehicles/" + V.Nation + "/components/" + Group + ".xml");
-	}
-
-	Paths.push_back("scripts/item_defs/vehicles/" + V.Nation + "/components/" + Group + ".xml");
-	for (std::string const& Path : Paths)
-	{
-		if (SourceCatalog.GetResources().Find(Path))
-		{
-			Result.push_back(&Document(Path).GetRoot());
-		}
-
-	}
-
-	return Result;
-}
-
 DataSection const& VehicleFactory::Document(std::string const& Path)
 {
 	std::string Key = TextUtils::Lower(Path);
 	decltype(Tables)::iterator It = Tables.find(Key);
+
 	if (It != Tables.end())
 	{
 		return It->second;
 	}
 
 	Resource const* R = SourceCatalog.GetResources().Find(Path);
+
 	if (!R)
 	{
 		throw std::runtime_error("Missing definition: " + Path);
@@ -447,9 +446,7 @@ Section VehicleFactory::EffectiveComponent(Vehicle const& V, std::string const& 
 			{
 				Result = MergeComponent(std::move(Result), *Node);
 			}
-
 		}
-
 	}
 
 	return MergeComponent(std::move(Result), Local);
@@ -474,6 +471,7 @@ ValuePtr StockVehicle::Record() const
 	Result->Set("shells", Shells);
 
 	ValuePtr Equipment = MakeZeroList(EquipmentSlots);
+
 	if (BuiltinEquipment.size() > EquipmentSlots)
 	{
 		throw std::runtime_error("Built-in equipment exceeds available supply slots");

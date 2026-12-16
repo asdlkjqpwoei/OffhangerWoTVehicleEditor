@@ -17,6 +17,7 @@ static void ResizeParameterFields(IInspectable const& Sender, Xaml::SizeChangedE
 void EditorWindow::ApplyPriceChoice(Controls::ComboBox const& Currency, Vehicle const& Vehicle)
 {
 	bool Gold = Currency.SelectedIndex() == 1;
+
 	if (Gold == VehicleData.PriceCurrency(Vehicle))
 	{
 		return;
@@ -36,9 +37,8 @@ void EditorWindow::ApplyPriceChoice(Controls::ComboBox const& Currency, Vehicle 
 	SetStatus(Tr("Vehicle.Cached"));
 }
 
-Xaml::UIElement EditorWindow::BuildParameterCategory(std::vector<ParameterInfo> const& Fields,
-													 Vehicle const& Vehicle, char const* Key,
-													 uint64_t Generation)
+Xaml::UIElement EditorWindow::BuildParameterCategory(
+	std::vector<ParameterInfo> const& Fields, Vehicle const& Vehicle, char const* Key, uint64_t Generation)
 {
 	UiPerformance::Scope Timing = Performance.Measure("Parameters.BuildCategory", Key);
 	Controls::StackPanel Content = UiLayout::Stack(false, 8);
@@ -58,7 +58,6 @@ Xaml::UIElement EditorWindow::BuildParameterCategory(std::vector<ParameterInfo> 
 				SharedGuns.Children.push_back(
 					VehicleWorkspace::Resolve(VehicleData.Document(Scope.Path).Current, Scope.Root));
 			}
-
 		}
 
 		Guns.GetRoot().Children.push_back(std::move(SharedGuns));
@@ -67,13 +66,13 @@ Xaml::UIElement EditorWindow::BuildParameterCategory(std::vector<ParameterInfo> 
 	}
 
 	std::map<std::string, std::vector<ParameterInfo>> Groups;
+
 	for (ParameterInfo const& Info : Fields)
 	{
 		if (Info.Category == Key)
 		{
 			Groups[Info.Field.Module + " · " + Info.Field.Document].push_back(Info);
 		}
-
 	}
 
 	for (const std::pair<std::string const, std::vector<ParameterInfo>>& Pair : Groups)
@@ -123,10 +122,9 @@ Xaml::UIElement EditorWindow::BuildParameterCategory(std::vector<ParameterInfo> 
 			TextBox Input;
 			Input.IsReadOnly(WasGameRunning);
 			// A different category may have edited this shared field before its UI was created.
-			std::string const& Current =
-				VehicleWorkspace::Resolve(VehicleData.Document(Info.Field.Document).Current,
-										  Info.Field.Address)
-					.Value;
+			std::string const& Current = VehicleWorkspace::Resolve(
+				VehicleData.Document(Info.Field.Document).Current, Info.Field.Address)
+											 .Value;
 			Input.Text(UiText::HString(ParameterDefinitions::DisplayValue(Info, Current)));
 			Input.VerticalAlignment(Xaml::VerticalAlignment::Center);
 			Controls::ToolTipService::SetToolTip(Input, box_value(UiText::HString(Info.Help)));
@@ -136,8 +134,13 @@ Xaml::UIElement EditorWindow::BuildParameterCategory(std::vector<ParameterInfo> 
 			EditableInfo.Field.SharedVehicles.clear();
 			ParameterBindings.push_back({EditableInfo, Input});
 
-			BindDeferredEdit(Input, std::bind_front(&EditorWindow::CommitParameterEdit, this, Error, Vehicle,
-													std::move(EditableInfo), Generation));
+			BindDeferredEdit(Input,
+				std::bind_front(&EditorWindow::CommitParameterEdit,
+					this,
+					Error,
+					Vehicle,
+					std::move(EditableInfo),
+					Generation));
 
 			Editing.Children().Append(Input);
 			Editing.Children().Append(Error);
@@ -192,8 +195,8 @@ Grid EditorWindow::BuildParameterPage()
 
 	try
 	{
-		Controls::ComboBox Currency = UiLayout::Combo({Tr("Currency.Credits"), Tr("Currency.Gold")},
-													  VehicleData.PriceCurrency(Vehicle) ? 1 : 0);
+		Controls::ComboBox Currency = UiLayout::Combo(
+			{Tr("Currency.Credits"), Tr("Currency.Gold")}, VehicleData.PriceCurrency(Vehicle) ? 1 : 0);
 		Currency.IsEnabled(!WasGameRunning);
 		WriteControls.push_back(make_weak(Currency.as<Controls::Control>()));
 		Currency.VerticalAlignment(Xaml::VerticalAlignment::Center);
@@ -213,14 +216,14 @@ Grid EditorWindow::BuildParameterPage()
 
 	::Vehicle const* Base = GameCatalog.ModeBase(Vehicle);
 	::Vehicle const& Subject = Base ? *Base : Vehicle;
-	Section const* Metadata =
-		Subject.ListPath.empty()
-			? nullptr
-			: VehicleData.Document(Subject.ListPath).Current.GetRoot().Child(Subject.Model);
+	Section const* Metadata = Subject.ListPath.empty()
+		? nullptr
+		: VehicleData.Document(Subject.ListPath).Current.GetRoot().Child(Subject.Model);
 	VehicleCategory Acquisition = ParameterRules->Classify(Vehicle, Metadata, &GameCatalog);
 	std::string AvailabilityKey = "Availability." + Acquisition.Availability;
 	Controls::TextBlock Availability = UiLayout::Label(Tr(AvailabilityKey.c_str()), 12);
 	Availability.VerticalAlignment(Xaml::VerticalAlignment::Center);
+
 	if (!Acquisition.Source.empty())
 	{
 		Controls::ToolTipService::SetToolTip(Availability, box_value(UiText::HString(Acquisition.Source)));
@@ -252,8 +255,8 @@ Grid EditorWindow::BuildParameterPage()
 
 	Categories.SelectedIndex(CurrentParameterCategory);
 
-	Categories.SelectionChanged(std::bind(&EditorWindow::OnParameterCategoryChanged, this, Fields, Vehicle,
-										  Generation, std::placeholders::_1));
+	Categories.SelectionChanged(std::bind(
+		&EditorWindow::OnParameterCategoryChanged, this, Fields, Vehicle, Generation, std::placeholders::_1));
 
 	PopulateParameterCategory(Fields, Vehicle, Generation, Categories);
 	Grid::SetRow(Categories, 1);
@@ -262,9 +265,11 @@ Grid EditorWindow::BuildParameterPage()
 	return Page;
 }
 
-bool EditorWindow::CommitParameterEdit(Controls::TextBlock const& Error, Vehicle const& Vehicle,
-									   ParameterInfo const& Info, uint64_t Generation,
-									   Controls::TextBox const& Input)
+bool EditorWindow::CommitParameterEdit(Controls::TextBlock const& Error,
+	Vehicle const& Vehicle,
+	ParameterInfo const& Info,
+	uint64_t Generation,
+	Controls::TextBox const& Input)
 {
 	if (Generation != ParameterGeneration || CurrentPage != 0 || CurrentVehicleTab != 0)
 	{
@@ -288,6 +293,7 @@ bool EditorWindow::CommitParameterEdit(Controls::TextBlock const& Error, Vehicle
 		}
 
 		std::string Stored = ParameterDefinitions::StoredValue(Info, Display, Current);
+
 		if (Stored != Current)
 		{
 			VehicleData.Edit(Vehicle, Field.Document, Field.Address, Stored);
@@ -306,7 +312,6 @@ bool EditorWindow::CommitParameterEdit(Controls::TextBlock const& Error, Vehicle
 				Binding.Input.Text(
 					UiText::HString(ParameterDefinitions::DisplayValue(Binding.Info, Updated)));
 			}
-
 		}
 
 		if (Field.Document == Vehicle.ListPath)
@@ -327,8 +332,9 @@ bool EditorWindow::CommitParameterEdit(Controls::TextBlock const& Error, Vehicle
 }
 
 void EditorWindow::OnParameterCategoryChanged(std::shared_ptr<std::vector<ParameterInfo>> const& Fields,
-											  Vehicle const& Vehicle, uint64_t Generation,
-											  IInspectable const& Sender)
+	Vehicle const& Vehicle,
+	uint64_t Generation,
+	IInspectable const& Sender)
 {
 	if (Sender.as<Pivot>().SelectedIndex() == CurrentParameterCategory)
 	{
@@ -347,8 +353,9 @@ void EditorWindow::OnPriceChoiceChanged(Vehicle const& Vehicle, IInspectable con
 }
 
 void EditorWindow::PopulateParameterCategory(std::shared_ptr<std::vector<ParameterInfo>> const& Fields,
-											 Vehicle const& Vehicle, uint64_t Generation,
-											 Controls::Pivot const& Tabs)
+	Vehicle const& Vehicle,
+	uint64_t Generation,
+	Controls::Pivot const& Tabs)
 {
 	if (Generation != ParameterGeneration)
 	{
@@ -357,6 +364,7 @@ void EditorWindow::PopulateParameterCategory(std::shared_ptr<std::vector<Paramet
 
 	static char const* Keys[] = {"vehicle", "gun", "chassis", "engine", "turret", "shell"};
 	int32_t Index = Tabs.SelectedIndex();
+
 	if (Index < 0 || Index >= 6)
 	{
 		return;
@@ -364,6 +372,7 @@ void EditorWindow::PopulateParameterCategory(std::shared_ptr<std::vector<Paramet
 
 	CurrentParameterCategory = Index;
 	Controls::PivotItem Item = Tabs.Items().GetAt(Index).as<PivotItem>();
+
 	if (!Item.Content())
 	{
 		Item.Content(BuildParameterCategory(*Fields, Vehicle, Keys[Index], Generation));

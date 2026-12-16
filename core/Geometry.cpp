@@ -36,6 +36,7 @@ static std::string ModelPath(Section const& Component, bool Collision)
 		if (Section const* HitTester = Component.Child("hitTester"))
 		{
 			std::string Path = HitTester->Text("collisionModelClient");
+
 			if (Path.empty())
 			{
 				Path = HitTester->Text("collisionModelServer");
@@ -48,7 +49,6 @@ static std::string ModelPath(Section const& Component, bool Collision)
 
 			return Path + ".havok";
 		}
-
 	}
 
 	if (Section const* Models = Component.Child("models"))
@@ -63,6 +63,7 @@ static Matrix4 NodeTransform(Section const& Node)
 {
 	Matrix4 Result;
 	Section const* Transform = Node.Child("transform");
+
 	if (!Transform)
 	{
 		return Result;
@@ -79,9 +80,7 @@ static Matrix4 NodeTransform(Section const& Node)
 			{
 				Parsed = false;
 			}
-
 		}
-
 	}
 
 	if (!Parsed && !Transform->Children.empty())
@@ -90,16 +89,15 @@ static Matrix4 NodeTransform(Section const& Node)
 
 		for (size_t Row = 0; Row < 4; ++Row)
 		{
-			Vector3 Value =
-				Vector3::Parse(Transform->Text("row" + std::to_string(Row), Row == 0   ? "1 0 0"
-																			: Row == 1 ? "0 1 0"
-																			: Row == 2 ? "0 0 1"
-																					   : "0 0 0"));
+			Vector3 Value = Vector3::Parse(Transform->Text("row" + std::to_string(Row),
+				Row == 0       ? "1 0 0"
+					: Row == 1 ? "0 1 0"
+					: Row == 2 ? "0 0 1"
+							   : "0 0 0"));
 			Result.Values[Row * 4] = Value.X;
 			Result.Values[Row * 4 + 1] = Value.Y;
 			Result.Values[Row * 4 + 2] = Value.Z;
 		}
-
 	}
 
 	return Result;
@@ -109,13 +107,13 @@ static void CollectNodes(Section const& Node, Matrix4 Parent, std::map<std::stri
 {
 	Matrix4 World = NodeTransform(Node) * Parent;
 	Result[Node.Text("identifier")] = World;
+
 	for (Section const& Child : Node.Children)
 	{
 		if (Child.Name == "node")
 		{
 			CollectNodes(Child, World, Result);
 		}
-
 	}
 }
 
@@ -127,6 +125,7 @@ static std::map<std::string, Bytes> PrimitiveSections(Bytes const& Data)
 	}
 
 	uint32_t TableSize = BinaryData::U32(Data, Data.size() - 4);
+
 	if (TableSize > Data.size() - 8)
 	{
 		throw std::runtime_error("Invalid primitive section table");
@@ -140,6 +139,7 @@ static std::map<std::string, Bytes> PrimitiveSections(Bytes const& Data)
 	{
 		uint32_t Size = BinaryData::U32(Data, Position), NameSize = BinaryData::U32(Data, Position + 20);
 		Position += 24;
+
 		if (!NameSize || NameSize > Data.size() - 4 - Position || Size > TableStart - Payload)
 		{
 			throw std::runtime_error("Primitive section exceeds its container");
@@ -154,8 +154,10 @@ static std::map<std::string, Bytes> PrimitiveSections(Bytes const& Data)
 	return Result;
 }
 
-static Mesh ReadModelPart(Catalog const& Catalog, AssemblySelection const& Selection, Section const& Part,
-						  std::string const& Component)
+static Mesh ReadModelPart(Catalog const& Catalog,
+	AssemblySelection const& Selection,
+	Section const& Part,
+	std::string const& Component)
 {
 	std::string Path = ModelPath(Part, Selection.Collision);
 	Mesh Geometry;
@@ -179,6 +181,7 @@ static Mesh ReadModelPart(Catalog const& Catalog, AssemblySelection const& Selec
 		{
 			std::string LegacyPath =
 				Path.ends_with(".havok") ? Path.substr(0, Path.size() - 6) + ".model" : Path;
+
 			if (!Catalog.GetResources().Find(LegacyPath))
 			{
 				throw std::runtime_error("Collision resource not found: " + Path);
@@ -186,7 +189,6 @@ static Mesh ReadModelPart(Catalog const& Catalog, AssemblySelection const& Selec
 
 			Geometry = MeshCodec::ReadVisual(Catalog.GetResources(), LegacyPath, Component);
 		}
-
 	}
 	else
 	{
@@ -205,11 +207,8 @@ static Mesh ReadModelPart(Catalog const& Catalog, AssemblySelection const& Selec
 					Material.Thickness = std::stof(Zone.Value);
 					break;
 				}
-
 			}
-
 		}
-
 	}
 
 	return Geometry;
@@ -235,18 +234,17 @@ static Section const& SelectModule(Section const* Group, std::string const& Name
 	return Group->Children.front();
 }
 
-static Resource const& Variant(ResourceIndex const& Resources, std::string Base,
-							   std::initializer_list<char const*> Suffixes)
+static Resource const& Variant(
+	ResourceIndex const& Resources, std::string Base, std::initializer_list<char const*> Suffixes)
 {
 	for (char const* Suffix :
-		 {".model", ".visual_processed", ".visual", ".primitives_processed", ".primitives"})
+		{".model", ".visual_processed", ".visual", ".primitives_processed", ".primitives"})
 	{
 		if (TextUtils::Lower(Base).ends_with(Suffix))
 		{
 			Base.resize(Base.size() - std::strlen(Suffix));
 			break;
 		}
-
 	}
 
 	for (char const* Suffix : Suffixes)
@@ -255,7 +253,6 @@ static Resource const& Variant(ResourceIndex const& Resources, std::string Base,
 		{
 			return *Found;
 		}
-
 	}
 
 	throw std::runtime_error("Model resource not found: " + Base);
@@ -288,9 +285,7 @@ Matrix4 Matrix4::operator*(Matrix4 const& Right) const
 			{
 				Result.Values[Row * 4 + Column] += Values[Row * 4 + Inner] * Right.Values[Inner * 4 + Column];
 			}
-
 		}
-
 	}
 
 	return Result;
@@ -299,14 +294,15 @@ Matrix4 Matrix4::operator*(Matrix4 const& Right) const
 Vector3 Matrix4::TransformPoint(Vector3 Point) const
 {
 	return {Point.X * Values[0] + Point.Y * Values[4] + Point.Z * Values[8] + Values[12],
-			Point.X * Values[1] + Point.Y * Values[5] + Point.Z * Values[9] + Values[13],
-			Point.X * Values[2] + Point.Y * Values[6] + Point.Z * Values[10] + Values[14]};
+		Point.X * Values[1] + Point.Y * Values[5] + Point.Z * Values[9] + Values[13],
+		Point.X * Values[2] + Point.Y * Values[6] + Point.Z * Values[10] + Values[14]};
 }
 
 Vector3 Vector3::Parse(std::string const& Value)
 {
 	std::istringstream Input(Value);
 	Vector3 Result;
+
 	if (!(Input >> Result.X >> Result.Y >> Result.Z))
 	{
 		throw std::runtime_error("Expected a 3D vector");
@@ -329,12 +325,11 @@ void Mesh::ComputeBounds()
 	{
 		for (Vector3 Point : Triangle.Positions)
 		{
-			Minimum = {std::min(Minimum.X, Point.X), std::min(Minimum.Y, Point.Y),
-					   std::min(Minimum.Z, Point.Z)};
-			Maximum = {std::max(Maximum.X, Point.X), std::max(Maximum.Y, Point.Y),
-					   std::max(Maximum.Z, Point.Z)};
+			Minimum = {
+				std::min(Minimum.X, Point.X), std::min(Minimum.Y, Point.Y), std::min(Minimum.Z, Point.Z)};
+			Maximum = {
+				std::max(Maximum.X, Point.X), std::max(Maximum.Y, Point.Y), std::max(Maximum.Z, Point.Z)};
 		}
-
 	}
 }
 
@@ -361,14 +356,13 @@ void Mesh::Transform(Matrix4 const& Matrix)
 		{
 			Point = Matrix.TransformPoint(Point);
 		}
-
 	}
 
 	ComputeBounds();
 }
 
-void VehicleModel::ApplyArmorThickness(Mesh& Geometry, DataSection const& Definition,
-									   AssemblySelection const& Selection)
+void VehicleModel::ApplyArmorThickness(
+	Mesh& Geometry, DataSection const& Definition, AssemblySelection const& Selection)
 {
 	Section const& Chassis = SelectModule(Definition.GetRoot().Child("chassis"), Selection.Chassis);
 	Section const& Turret = SelectModule(
@@ -378,12 +372,13 @@ void VehicleModel::ApplyArmorThickness(Mesh& Geometry, DataSection const& Defini
 	for (MeshMaterial& Material : Geometry.Materials)
 	{
 		Material.Thickness = 0;
-		Section const* Part = Material.Component == "Hull"		? Definition.GetRoot().Child("hull")
-							  : Material.Component == "Chassis" ? &Chassis
-							  : Material.Component == "Turret"	? &Turret
-							  : Material.Component == "Gun"		? &Gun
-																: nullptr;
+		Section const* Part = Material.Component == "Hull" ? Definition.GetRoot().Child("hull")
+			: Material.Component == "Chassis"              ? &Chassis
+			: Material.Component == "Turret"               ? &Turret
+			: Material.Component == "Gun"                  ? &Gun
+														   : nullptr;
 		Section const* Armor = Part ? Part->Child("armor") : nullptr;
+
 		if (!Armor)
 		{
 			continue;
@@ -397,17 +392,16 @@ void VehicleModel::ApplyArmorThickness(Mesh& Geometry, DataSection const& Defini
 				Material.Thickness = std::stof(Zone.Value);
 				break;
 			}
-
 		}
-
 	}
 }
 
-Mesh VehicleModel::Build(Catalog const& Catalog, Vehicle const&, DataSection const& Definition,
-						 AssemblySelection const& Selection)
+Mesh VehicleModel::Build(
+	Catalog const& Catalog, Vehicle const&, DataSection const& Definition, AssemblySelection const& Selection)
 {
 	Section const& Root = Definition.GetRoot();
 	Section const* Hull = Root.Child("hull");
+
 	if (!Hull)
 	{
 		throw std::runtime_error("Vehicle has no hull");
@@ -430,7 +424,7 @@ Mesh VehicleModel::Build(Catalog const& Catalog, Vehicle const&, DataSection con
 		TurretTransform = Joint->second;
 	}
 	else if (Section const* Positions = Hull->Child("turretPositions");
-			 Positions && size_t(Selection.TurretSlot) < Positions->Children.size())
+		Positions && size_t(Selection.TurretSlot) < Positions->Children.size())
 	{
 		TurretTransform =
 			Matrix4::Translation(Vector3::Parse(Positions->Children[Selection.TurretSlot].Value));
@@ -468,8 +462,8 @@ Mesh VehicleModel::Build(Catalog const& Catalog, Vehicle const&, DataSection con
 	return HullMesh;
 }
 
-std::vector<ArmorHit> VehicleModel::IntersectArmor(Mesh const& Geometry, Vector3 Origin, Vector3 Direction,
-												   float Normalization)
+std::vector<ArmorHit> VehicleModel::IntersectArmor(
+	Mesh const& Geometry, Vector3 Origin, Vector3 Direction, float Normalization)
 {
 	Direction = Vector3::Normalized(Direction);
 	std::vector<ArmorHit> Result;
@@ -481,6 +475,7 @@ std::vector<ArmorHit> VehicleModel::IntersectArmor(Mesh const& Geometry, Vector3
 		Vector3 Edge2 = Triangle.Positions[2] - Triangle.Positions[0];
 		Vector3 Perpendicular = Vector3::Cross(Direction, Edge2);
 		float Determinant = Vector3::Dot(Edge1, Perpendicular);
+
 		if (std::abs(Determinant) < 1e-9f)
 		{
 			continue;
@@ -488,6 +483,7 @@ std::vector<ArmorHit> VehicleModel::IntersectArmor(Mesh const& Geometry, Vector3
 
 		Vector3 Relative = Origin - Triangle.Positions[0];
 		float U = Vector3::Dot(Relative, Perpendicular) / Determinant;
+
 		if (U < 0 || U > 1)
 		{
 			continue;
@@ -495,12 +491,14 @@ std::vector<ArmorHit> VehicleModel::IntersectArmor(Mesh const& Geometry, Vector3
 
 		Vector3 Q = Vector3::Cross(Relative, Edge1);
 		float V = Vector3::Dot(Direction, Q) / Determinant;
+
 		if (V < 0 || U + V > 1)
 		{
 			continue;
 		}
 
 		float Distance = Vector3::Dot(Edge2, Q) / Determinant;
+
 		if (Distance <= 1e-5f)
 		{
 			continue;
@@ -512,10 +510,12 @@ std::vector<ArmorHit> VehicleModel::IntersectArmor(Mesh const& Geometry, Vector3
 		float AdjustedCosine =
 			std::cos(std::max(0.f, Angle - Normalization) * 3.14159265358979323846f / 180.f);
 		float Nominal = Geometry.Materials.at(Triangle.Material).Thickness;
-		Result.push_back(
-			{Index, Triangle.Material, Distance, Angle,
-			 AdjustedCosine > 1e-6f ? Nominal / AdjustedCosine : std::numeric_limits<float>::infinity(),
-			 Origin + Direction * Distance});
+		Result.push_back({Index,
+			Triangle.Material,
+			Distance,
+			Angle,
+			AdjustedCosine > 1e-6f ? Nominal / AdjustedCosine : std::numeric_limits<float>::infinity(),
+			Origin + Direction * Distance});
 	}
 
 	std::sort(Result.begin(), Result.end(), IsCloserArmorHit);
@@ -535,12 +535,14 @@ Mesh MeshCodec::ReadSdk(Bytes const& Data)
 	uint16_t Flags = BinaryData::U16(Data, 10);
 	uint32_t ZoneCount = BinaryData::U32(Data, 12), TextureCount = BinaryData::U32(Data, 16),
 			 TriangleCount = BinaryData::U32(Data, 20);
+
 	if (ZoneCount > 100000 || TextureCount > 100000 || TriangleCount > 3000000)
 	{
 		throw std::runtime_error("SDK mesh exceeds limits");
 	}
 
 	size_t Position = 24 + ((Flags & 1) ? 24 : 0);
+
 	if (Flags & ~1u || Position > Data.size())
 	{
 		throw std::runtime_error("Invalid SDK mesh flags or bounds");
@@ -557,7 +559,6 @@ Mesh MeshCodec::ReadSdk(Bytes const& Data)
 			Table->push_back(FixedString(Data, Position, Length));
 			Position += Length;
 		}
-
 	}
 
 	if (uint64_t(TriangleCount) * 69 > Data.size() - Position)
@@ -590,12 +591,12 @@ Mesh MeshCodec::ReadSdk(Bytes const& Data)
 					Component = std::move(Prefix);
 					ZoneName.erase(0, Separator + 1);
 				}
-
 			}
 
-			Result.Materials.push_back(
-				{std::move(Component), std::move(ZoneName),
-				 Texture >= 0 && size_t(Texture) < Textures.size() ? Textures[Texture] : "", 0});
+			Result.Materials.push_back({std::move(Component),
+				std::move(ZoneName),
+				Texture >= 0 && size_t(Texture) < Textures.size() ? Textures[Texture] : "",
+				0});
 		}
 
 		MeshTriangle Triangle;
@@ -606,10 +607,10 @@ Mesh MeshCodec::ReadSdk(Bytes const& Data)
 		{
 			size_t Offset = Position + Corner * 12;
 			Triangle.Positions[Corner] = {BinaryData::Float32(Data, Offset),
-										  BinaryData::Float32(Data, Offset + 4),
-										  BinaryData::Float32(Data, Offset + 8)};
+				BinaryData::Float32(Data, Offset + 4),
+				BinaryData::Float32(Data, Offset + 8)};
 			Triangle.TexCoords[Corner] = {BinaryData::Float32(Data, Position + 36 + Corner * 8),
-										  BinaryData::Float32(Data, Position + 40 + Corner * 8)};
+				BinaryData::Float32(Data, Position + 40 + Corner * 8)};
 		}
 
 		Result.Triangles.push_back(Triangle);
@@ -620,10 +621,11 @@ Mesh MeshCodec::ReadSdk(Bytes const& Data)
 	return Result;
 }
 
-Mesh MeshCodec::ReadVisual(ResourceIndex const& Resources, std::string const& ModelPath,
-						   std::string Component)
+Mesh MeshCodec::ReadVisual(
+	ResourceIndex const& Resources, std::string const& ModelPath, std::string Component)
 {
 	Resource const* Source = Resources.Find(ModelPath);
+
 	if (!Source)
 	{
 		throw std::runtime_error("Model not found: " + ModelPath);
@@ -639,7 +641,6 @@ Mesh MeshCodec::ReadVisual(ResourceIndex const& Resources, std::string const& Mo
 			VisualBase = Node->Value;
 			break;
 		}
-
 	}
 
 	if (VisualBase.empty())
@@ -652,24 +653,27 @@ Mesh MeshCodec::ReadVisual(ResourceIndex const& Resources, std::string const& Mo
 	std::map<std::string, Bytes> Primitives =
 		PrimitiveSections(Variant(Resources, VisualBase, {".primitives_processed", ".primitives"}).Read());
 	Mesh Result;
+
 	for (Section const& Node : Visual.GetRoot().Children)
 	{
 		if (Node.Name == "node")
 		{
 			CollectNodes(Node, {}, Result.Nodes);
 		}
-
 	}
 
 	struct Vertex
 	{
-		Vector3 Position;
-		Vector2 Uv;
+			Vector3 Position;
+			Vector2 Uv;
 	};
 
-	static std::map<std::string, size_t> const Strides = {
-		{"xyznuv", 24},		   {"xyznuvtb", 32},		{"xyznuviiiwwtb", 37},
-		{"set3/xyznuvpc", 24}, {"set3/xyznuvtbpc", 32}, {"set3/xyznuviiiwwtbpc", 40}};
+	static std::map<std::string, size_t> const Strides = {{"xyznuv", 24},
+		{"xyznuvtb", 32},
+		{"xyznuviiiwwtb", 37},
+		{"set3/xyznuvpc", 24},
+		{"set3/xyznuvtbpc", 32},
+		{"set3/xyznuviiiwwtbpc", 40}};
 
 	for (Section const& RenderSet : Visual.GetRoot().Children)
 	{
@@ -679,13 +683,13 @@ Mesh MeshCodec::ReadVisual(ResourceIndex const& Resources, std::string const& Mo
 		}
 
 		std::vector<std::string> Palette;
+
 		for (Section const& Child : RenderSet.Children)
 		{
 			if (Child.Name == "node")
 			{
 				Palette.push_back(Child.Value);
 			}
-
 		}
 
 		for (Section const& Geometry : RenderSet.Children)
@@ -708,12 +712,14 @@ Mesh MeshCodec::ReadVisual(ResourceIndex const& Resources, std::string const& Mo
 			}
 
 			decltype(Strides)::const_iterator FoundStride = Strides.find(Format);
+
 			if (FoundStride == Strides.end())
 			{
 				throw std::runtime_error("Unsupported vertex format: " + Format);
 			}
 
 			unsigned long long Stride = FoundStride->second;
+
 			if (VertexCount > 2000000 || VertexCount > (VertexData.size() - VertexStart) / Stride)
 			{
 				throw std::runtime_error("Invalid vertex count");
@@ -726,20 +732,20 @@ Mesh MeshCodec::ReadVisual(ResourceIndex const& Resources, std::string const& Mo
 			{
 				unsigned long long Offset = VertexStart + Index * Stride;
 				Vector3 Position{BinaryData::Float32(VertexData, Offset),
-								 BinaryData::Float32(VertexData, Offset + 4),
-								 BinaryData::Float32(VertexData, Offset + 8)};
+					BinaryData::Float32(VertexData, Offset + 4),
+					BinaryData::Float32(VertexData, Offset + 8)};
 				Vector2 Uv{BinaryData::Float32(VertexData, Offset + 16),
-						   BinaryData::Float32(VertexData, Offset + 20)};
+					BinaryData::Float32(VertexData, Offset + 20)};
 
 				if (Stride == 37 || Stride == 40)
 				{
 					bool Packed = Stride == 40;
 					std::array<size_t, 3> Bones{VertexData[Offset + 24 + (Packed ? 2 : 0)] / 3u,
-												VertexData[Offset + 25] / 3u,
-												VertexData[Offset + 24 + (Packed ? 0 : 2)] / 3u};
+						VertexData[Offset + 25] / 3u,
+						VertexData[Offset + 24 + (Packed ? 0 : 2)] / 3u};
 					unsigned long long WeightOffset = Offset + (Packed ? 30 : 27);
-					std::array<float, 3> Weights{VertexData[WeightOffset] / 255.f,
-												 VertexData[WeightOffset + 1] / 255.f, 0};
+					std::array<float, 3> Weights{
+						VertexData[WeightOffset] / 255.f, VertexData[WeightOffset + 1] / 255.f, 0};
 					Weights[2] = std::max(0.f, 1 - Weights[0] - Weights[1]);
 					Vector3 Blended;
 					float Total{};
@@ -756,16 +762,13 @@ Mesh MeshCodec::ReadVisual(ResourceIndex const& Resources, std::string const& Mo
 									Blended + Transform->second.TransformPoint(Position) * Weights[Bone];
 								Total += Weights[Bone];
 							}
-
 						}
-
 					}
 
 					if (Total > 1e-6f)
 					{
 						Position = Blended * (1 / Total);
 					}
-
 				}
 
 				Vertices.push_back({Position, Uv});
@@ -775,6 +778,7 @@ Mesh MeshCodec::ReadVisual(ResourceIndex const& Resources, std::string const& Mo
 			std::string IndexFormat = TextUtils::Lower(FixedString(IndexData, 0, 64));
 			size_t IndexWidth = IndexFormat == "list32" ? 4 : 2;
 			uint32_t IndexCount = BinaryData::U32(IndexData, 64), GroupCount = BinaryData::U32(IndexData, 68);
+
 			if (IndexCount > 12000000 ||
 				72ull + uint64_t(IndexCount) * IndexWidth + uint64_t(GroupCount) * 16 > IndexData.size())
 			{
@@ -791,6 +795,7 @@ Mesh MeshCodec::ReadVisual(ResourceIndex const& Resources, std::string const& Mo
 				}
 
 				size_t GroupIndex = size_t(std::stoul(Group.Value));
+
 				if (GroupIndex >= GroupCount)
 				{
 					throw std::runtime_error("Invalid primitive group index");
@@ -799,6 +804,7 @@ Mesh MeshCodec::ReadVisual(ResourceIndex const& Resources, std::string const& Mo
 				uint32_t Start = BinaryData::U32(IndexData, GroupStart + GroupIndex * 16);
 				uint32_t Count = BinaryData::U32(IndexData, GroupStart + GroupIndex * 16 + 4);
 				uint32_t BaseVertex = BinaryData::U32(IndexData, GroupStart + GroupIndex * 16 + 8);
+
 				if (uint64_t(Start) + uint64_t(Count) * 3 > IndexCount)
 				{
 					throw std::runtime_error("Primitive group exceeds indices");
@@ -814,24 +820,22 @@ Mesh MeshCodec::ReadVisual(ResourceIndex const& Resources, std::string const& Mo
 					if (!Material.Zone.starts_with("armor_"))
 					{
 						std::string Kind = Node->Text("materialKind");
+
 						if (!Kind.empty() && Kind != "0")
 						{
 							Material.Zone = "armor_" + Kind;
 						}
-
 					}
 
 					for (Section const& Property : Node->Children)
 					{
 						if (Property.Name == "property" &&
 							(TextUtils::Lower(Property.Value) == "diffusemap" ||
-							 TextUtils::Lower(Property.Value) == "albedomap"))
+								TextUtils::Lower(Property.Value) == "albedomap"))
 						{
 							Material.Texture = Property.Text("Texture");
 						}
-
 					}
-
 				}
 
 				uint32_t MaterialIndex = uint32_t(Result.Materials.size());
@@ -848,6 +852,7 @@ Mesh MeshCodec::ReadVisual(ResourceIndex const& Resources, std::string const& Mo
 						size_t Address = 72 + (Start + TriangleIndex * 3 + Corner) * IndexWidth;
 						uint32_t VertexIndex = IndexWidth == 4 ? BinaryData::U32(IndexData, Address)
 															   : BinaryData::U16(IndexData, Address);
+
 						if (VertexIndex >= Vertices.size() &&
 							uint64_t(VertexIndex) + BaseVertex < Vertices.size())
 						{
@@ -865,11 +870,8 @@ Mesh MeshCodec::ReadVisual(ResourceIndex const& Resources, std::string const& Mo
 
 					Result.Triangles.push_back(std::move(Triangle));
 				}
-
 			}
-
 		}
-
 	}
 
 	if (Result.Triangles.empty())
@@ -897,6 +899,7 @@ Bytes MeshCodec::WriteSdk(Mesh const& Geometry)
 		for (MeshMaterial const& Material : Geometry.Materials)
 		{
 			std::string const& Text = Texture ? Material.Texture : Material.Component + "/" + Material.Zone;
+
 			if (Text.size() > 65535)
 			{
 				throw std::runtime_error("SDK material name exceeds limit");
@@ -905,7 +908,6 @@ Bytes MeshCodec::WriteSdk(Mesh const& Geometry)
 			BinaryData::Put16(Result, uint16_t(Text.size()));
 			BinaryData::Append(Result, Text);
 		}
-
 	}
 
 	for (MeshTriangle const& Triangle : Geometry.Triangles)

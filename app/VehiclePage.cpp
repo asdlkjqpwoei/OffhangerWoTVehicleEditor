@@ -19,6 +19,7 @@ static void ResizeVehicleCommands(IInspectable const& Sender, Xaml::SizeChangedE
 void EditorWindow::ChooseGameFolder()
 {
 	FileSystem::path Path = UiFiles::PickFile(Window, false, L"Folder", L"*", L"", true);
+
 	if (!Path.empty())
 	{
 		GamePath.Text(Path.wstring());
@@ -43,6 +44,7 @@ void EditorWindow::ActivateVehicleTab(int Index)
 	RequireTextEdits();
 	DeactivateArmor();
 	++ParameterGeneration;
+
 	for (EditorWindow::ParameterBinding const& Binding : ParameterBindings)
 	{
 		Performance.WatchRetired(Binding.Input);
@@ -50,6 +52,7 @@ void EditorWindow::ActivateVehicleTab(int Index)
 
 	ParameterBindings.clear();
 	CurrentVehicleTab = std::clamp(Index, 0, 2);
+
 	if (CurrentPage != 0 || !VehicleTabs)
 	{
 		return;
@@ -125,9 +128,10 @@ Grid EditorWindow::BuildVehiclePage()
 	Grid::SetRow(Location, 2);
 	Sidebar.Children().Append(Location);
 
-	Controls::Grid Filters =
-		VehicleFilterControls::Build(Preferences.Chinese, VehicleFilters,
-									 std::bind_front(&EditorWindow::OnVehicleFilterChanged, this), true);
+	Controls::Grid Filters = VehicleFilterControls::Build(Preferences.Chinese,
+		VehicleFilters,
+		std::bind_front(&EditorWindow::OnVehicleFilterChanged, this),
+		true);
 
 	Grid::SetRow(Filters, 3);
 	Sidebar.Children().Append(Filters);
@@ -151,11 +155,11 @@ Grid EditorWindow::BuildVehiclePage()
 		Button("Vehicle.ExportSelected", std::bind_front(&EditorWindow::ExportChanges, this, true))};
 
 	static char const* Captions[] = {"Vehicle.Save",
-									 "Vehicle.ResetAll",
-									 "Vehicle.ExportAllCaption",
-									 "Vehicle.ImportAllCaption",
-									 "Vehicle.ImportSelectedCaption",
-									 "Vehicle.ExportSelectedCaption"};
+		"Vehicle.ResetAll",
+		"Vehicle.ExportAllCaption",
+		"Vehicle.ImportAllCaption",
+		"Vehicle.ImportSelectedCaption",
+		"Vehicle.ExportSelectedCaption"};
 
 	for (size_t Index = 0; Index < Commands.size(); ++Index)
 	{
@@ -186,6 +190,7 @@ Grid EditorWindow::BuildVehiclePage()
 	XmlItem.Header(box_value(Tr("Tab.Xml")));
 	ArmorItem = PivotItem();
 	ArmorItem.Header(box_value(Tr("Tab.Armor")));
+
 	for (Controls::PivotItem Item : {ParameterItem, XmlItem, ArmorItem})
 	{
 		VehicleTabs.Items().Append(Item);
@@ -206,11 +211,11 @@ Grid EditorWindow::BuildVehiclePage()
 	{
 		std::vector<size_t>::iterator Found =
 			std::find(VehicleRows.begin(), VehicleRows.end(), ActiveVehicle);
+
 		if (Found != VehicleRows.end())
 		{
 			VehicleList.SelectedIndex(int(Found - VehicleRows.begin()));
 		}
-
 	}
 
 	ActivateVehicleTab(CurrentVehicleTab);
@@ -253,6 +258,7 @@ void EditorWindow::OnVehicleTabChanged()
 void EditorWindow::RefreshVehicles()
 {
 	UiPerformance::Scope Timing = Performance.Measure("Vehicle.RefreshList");
+
 	if (!VehicleList)
 	{
 		return;
@@ -287,11 +293,11 @@ void EditorWindow::RefreshVehicles()
 	if (Found != VehicleRows.end())
 	{
 		int Index = int(Found - VehicleRows.begin());
+
 		if (VehicleList.SelectedIndex() != Index)
 		{
 			VehicleList.SelectedIndex(Index);
 		}
-
 	}
 	else if (Previous != SIZE_MAX)
 	{
@@ -307,6 +313,7 @@ void EditorWindow::SelectVehicle()
 {
 	UiPerformance::Scope Timing = Performance.Measure("Vehicle.Select");
 	int32_t Index = VehicleList.SelectedIndex();
+
 	if (Index < 0 || size_t(Index) >= VehicleRows.size())
 	{
 		return;

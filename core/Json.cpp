@@ -38,6 +38,7 @@ static Json JsonValue(ValuePtr const& P, std::set<Value const*>& Seen, unsigned 
 	{
 		Seen.insert(P.get());
 		Json A = Json::array();
+
 		for (const std::shared_ptr<Value>& C : P->Items)
 		{
 			A.push_back(JsonValue(C, Seen, Depth + 1));
@@ -50,6 +51,7 @@ static Json JsonValue(ValuePtr const& P, std::set<Value const*>& Seen, unsigned 
 	{
 		Seen.insert(P.get());
 		Json O = Json::object();
+
 		for (const std::pair<ValuePtr, ValuePtr>& Pair : P->Pairs)
 		{
 			const ValuePtr& EntryKey = Pair.first;
@@ -122,6 +124,7 @@ ValuePtr SaveJson::FromJson(Json const& J)
 	if (J.is_array())
 	{
 		ValuePtr P = Value::MakeList();
+
 		for (const Json& V : J)
 		{
 			P->Items.push_back(SaveJson::FromJson(V));

@@ -25,6 +25,7 @@ static ValuePtr DictPath(ValuePtr Root, std::string const& Key)
 static void GrantLegacyItem(ValuePtr const& Owned, uint32_t Cd, int64_t Count)
 {
 	ValuePtr Bucket = DictPath(Owned, std::to_string(Cd & 15));
+
 	if (!Bucket->Get(std::to_string(Cd)))
 	{
 		Bucket->Set(std::to_string(Cd), Value::Number(Count));
@@ -50,19 +51,20 @@ static void SetAdd(ValuePtr const& Set, int64_t Value)
 	}
 
 	ValuePtr Args = Set->Items[1];
+
 	if (Args->Items.empty())
 	{
 		Args->Items.push_back(Value::MakeList());
 	}
 
 	ValuePtr List = Args->Items[0];
+
 	for (const ValuePtr& Item : List->Items)
 	{
 		if (Item->AsInt(INT64_MIN) == Value)
 		{
 			return;
 		}
-
 	}
 
 	List->Items.push_back(Value::Number(Value));
@@ -76,7 +78,6 @@ static void UnlockLegacyModule(ValuePtr const& UnlockList, uint32_t Cd)
 		{
 			return;
 		}
-
 	}
 
 	UnlockList->Items.push_back(Value::Number(Cd));
@@ -88,6 +89,7 @@ void SaveGame::Open(FileSystem::path const& P)
 	::Bytes::iterator First = std::find_if(Bytes.begin(), Bytes.end(), IsNonWhitespaceByte);
 	Json922 = First != Bytes.end() && *First == '{';
 	ValuePtr Parsed = Json922 ? SaveJson::Read(Bytes) : Pickle::Read(Bytes);
+
 	if (Parsed->Kind != ValueKind::Dictionary || !Parsed->Get("vehicles") ||
 		Parsed->Get("vehicles")->Kind != ValueKind::Dictionary)
 	{
@@ -103,6 +105,7 @@ void SaveGame::Open(FileSystem::path const& P)
 FileSystem::path SaveGame::Save(FileSystem::path const& Target)
 {
 	GameProcess::EnsureWritesAllowed();
+
 	if (!Root)
 	{
 		throw std::runtime_error("Open a save first");
@@ -111,6 +114,7 @@ FileSystem::path SaveGame::Save(FileSystem::path const& Target)
 	bool Same = FileSystem::weakly_canonical(Target) == Path;
 	Bytes Bytes = Json922 ? SaveJson::Write(Root) : Pickle::Write(Root);
 	ValuePtr Verified = Json922 ? SaveJson::Read(Bytes) : Pickle::Read(Bytes);
+
 	if (Verified->Kind != ValueKind::Dictionary)
 	{
 		throw std::runtime_error("Save verification failed");
@@ -142,7 +146,6 @@ FileSystem::path SaveGame::Save(FileSystem::path const& Target)
 		{
 			Backups.push_back(Entry.path());
 		}
-
 	}
 
 	std::sort(Backups.begin(), Backups.end());
@@ -171,6 +174,7 @@ int64_t SaveGame::Currency(std::string const& Key) const
 	if (Json922)
 	{
 		Target = Target->Get("ledger");
+
 		if (!Target)
 		{
 			return 0;
@@ -185,7 +189,6 @@ int64_t SaveGame::Currency(std::string const& Key) const
 		{
 			return 0;
 		}
-
 	}
 
 	ValuePtr Value = Target->Get(Key);
@@ -195,8 +198,9 @@ int64_t SaveGame::Currency(std::string const& Key) const
 
 void SaveGame::SetCurrency(std::string const& Key, int64_t Value)
 {
-	static std::set<std::string> const Keys = {"credits",	"gold",	  "crystal", "freeXP",
-											   "equipCoin", "bpcoin", "slots"};
+	static std::set<std::string> const Keys = {
+		"credits", "gold", "crystal", "freeXP", "equipCoin", "bpcoin", "slots"};
+
 	if (!Root || !Keys.contains(Key) || Value < 0)
 	{
 		throw std::runtime_error("Invalid account value");
@@ -207,11 +211,11 @@ void SaveGame::SetCurrency(std::string const& Key, int64_t Value)
 	if (Json922)
 	{
 		Target = DictPath(Root, "ledger");
+
 		if (Key != "slots")
 		{
 			Target = DictPath(Target, "wallet");
 		}
-
 	}
 
 	Target->Set(Key, Value::Number(Value));
@@ -282,7 +286,6 @@ void SaveGame::EditProperty(std::vector<size_t> const& Address, std::string cons
 		{
 			throw std::runtime_error("The selected save field changed; select it again");
 		}
-
 	}
 
 	if (!*Slot)
@@ -304,8 +307,11 @@ std::vector<SaveProperty> SaveGame::Properties(std::string const& Search)
 	return Pickle::Properties(Root, Search);
 }
 
-int64_t SaveGame::AddVehicle(Vehicle const& Vehicle, Catalog const& Catalog, bool WithCrew,
-							 CrewCatalog const* CrewNames, VehicleFactory* Factory)
+int64_t SaveGame::AddVehicle(Vehicle const& Vehicle,
+	Catalog const& Catalog,
+	bool WithCrew,
+	CrewCatalog const* CrewNames,
+	VehicleFactory* Factory)
 {
 	if (!Root)
 	{
@@ -323,7 +329,6 @@ int64_t SaveGame::AddVehicle(Vehicle const& Vehicle, Catalog const& Catalog, boo
 		{
 			throw std::runtime_error("This vehicle is already in the garage");
 		}
-
 	}
 
 	if (Json922 && Vehicle.Id > 255)
@@ -348,7 +353,6 @@ int64_t SaveGame::AddVehicle(Vehicle const& Vehicle, Catalog const& Catalog, boo
 			{
 				throw;
 			}
-
 		}
 	}
 
@@ -372,6 +376,7 @@ int64_t SaveGame::AddVehicle(Vehicle const& Vehicle, Catalog const& Catalog, boo
 	}
 
 	ValuePtr Descriptor = Record->Get("compDescr");
+
 	if (Descriptor->Kind != ValueKind::Bytes ||
 		Vehicle::DecodeTypeCd(Bytes(Descriptor->Text.begin(), Descriptor->Text.end())) != Vehicle.TypeCd)
 	{
@@ -381,6 +386,7 @@ int64_t SaveGame::AddVehicle(Vehicle const& Vehicle, Catalog const& Catalog, boo
 	ValuePtr Table = Root->Get("vehicles");
 	ValuePtr Next = Root->Get("nextInvID");
 	int64_t Id = Next ? Next->AsInt(1) : 1;
+
 	for (const std::pair<ValuePtr, ValuePtr>& Pair : Table->Pairs)
 	{
 		Id = std::max(Id, Pair.first->AsInt() + 1);
@@ -397,13 +403,13 @@ int64_t SaveGame::AddVehicle(Vehicle const& Vehicle, Catalog const& Catalog, boo
 	ValuePtr NextTman = Root->Get("nextTmanInvID");
 	int64_t Tid = NextTman ? NextTman->AsInt(1) : 1;
 	ValuePtr Tankmen = Root->Get("tankmen");
+
 	if (Tankmen)
 	{
 		for (const std::pair<ValuePtr, ValuePtr>& Pair : Tankmen->Pairs)
 		{
 			Tid = std::max(Tid, Pair.first->AsInt() + 1);
 		}
-
 	}
 
 	if (WithCrew)
@@ -423,6 +429,7 @@ int64_t SaveGame::AddVehicle(Vehicle const& Vehicle, Catalog const& Catalog, boo
 		}
 
 		CrewGroup const* Group = CrewNames->Ordinary(Vehicle.NationId, false);
+
 		if (!Roles.empty() && (!Group || Group->Members.empty()))
 		{
 			throw std::runtime_error("No valid native crew passport pool for this nation");
@@ -434,14 +441,19 @@ int64_t SaveGame::AddVehicle(Vehicle const& Vehicle, Catalog const& Catalog, boo
 		for (size_t I = 0; I < Roles.size(); ++I)
 		{
 			decltype(RoleIds)::const_iterator Role = RoleIds.find(Roles[I]);
+
 			if (Role == RoleIds.end())
 			{
 				throw std::runtime_error("Unsupported custom crew role: " + Roles[I]);
 			}
 
-			Bytes Bytes =
-				CrewDescriptor::Build(Vehicle.NationId, uint16_t(Vehicle.Id), Role->second,
-									  Group->Members[I % Group->Members.size()], false, false, Json922);
+			Bytes Bytes = CrewDescriptor::Build(Vehicle.NationId,
+				uint16_t(Vehicle.Id),
+				Role->second,
+				Group->Members[I % Group->Members.size()],
+				false,
+				false,
+				Json922);
 
 			if (Json922)
 			{
@@ -465,9 +477,7 @@ int64_t SaveGame::AddVehicle(Vehicle const& Vehicle, Catalog const& Catalog, boo
 				NewCrew.emplace_back(Tid, Member);
 				Crew->Items[I] = Value::Number(Tid++);
 			}
-
 		}
-
 	}
 
 	if (Json922)
@@ -483,9 +493,9 @@ int64_t SaveGame::AddVehicle(Vehicle const& Vehicle, Catalog const& Catalog, boo
 		ValuePtr LegacyRecord = Value::Make(ValueKind::Dictionary);
 		LegacyRecord->Set("compDescr", Value);
 		ValuePtr LegacyCrew = Record->Get("crew");
-		LegacyRecord->Set("crew", LegacyCrew && LegacyCrew->Kind == ValueKind::Dictionary
-									  ? LegacyCrew
-									  : Value::Make(ValueKind::Dictionary));
+		LegacyRecord->Set("crew",
+			LegacyCrew && LegacyCrew->Kind == ValueKind::Dictionary ? LegacyCrew
+																	: Value::Make(ValueKind::Dictionary));
 		LegacyRecord->Set("eqs", Value::MakeList());
 		LegacyRecord->Set("eqsLayout", Value::MakeList());
 		ValuePtr Name = Value::Make(ValueKind::Unicode);
@@ -496,6 +506,7 @@ int64_t SaveGame::AddVehicle(Vehicle const& Vehicle, Catalog const& Catalog, boo
 		LegacyRecord->Set("repair", Repair);
 		LegacyRecord->Set("settings", Value::Number(14));
 		ValuePtr Shells = Record->Get("shells");
+
 		if (!Shells)
 		{
 			Shells = Value::MakeList();
@@ -504,10 +515,11 @@ int64_t SaveGame::AddVehicle(Vehicle const& Vehicle, Catalog const& Catalog, boo
 		LegacyRecord->Set("shells", Shells);
 		LegacyRecord->Set("shellsLayout", Pickle::Read(Pickle::Write(Shells)));
 		ValuePtr LayoutIndex = Value::MakeList();
+
 		if (Built && !Stock.TurretGunCDs.empty())
 		{
-			LayoutIndex->Items = {Value::Number(Stock.TurretGunCDs[0].first),
-								  Value::Number(Stock.TurretGunCDs[0].second)};
+			LayoutIndex->Items = {
+				Value::Number(Stock.TurretGunCDs[0].first), Value::Number(Stock.TurretGunCDs[0].second)};
 		}
 
 		LegacyRecord->Set("shellsLayoutIdx", LayoutIndex);
@@ -525,13 +537,13 @@ int64_t SaveGame::AddVehicle(Vehicle const& Vehicle, Catalog const& Catalog, boo
 		}
 
 		UnlockLegacyModule(UnlockList, Vehicle.TypeCd);
+
 		if (Built)
 		{
 			for (unsigned int Cd : Stock.ModuleCDs)
 			{
 				UnlockLegacyModule(UnlockList, Cd);
 			}
-
 		}
 
 		ValuePtr Owned = DictPath(Root, "owned");
@@ -550,14 +562,12 @@ int64_t SaveGame::AddVehicle(Vehicle const& Vehicle, Catalog const& Catalog, boo
 
 				GrantLegacyItem(Owned, Cd, Count);
 			}
-
 		}
 
 		if (!DictPath(Ledger, "vehicleXP")->Get(std::to_string(Vehicle.TypeCd)))
 		{
 			DictPath(Ledger, "vehicleXP")->Set(std::to_string(Vehicle.TypeCd), Value::Number(0));
 		}
-
 	}
 	else
 	{
@@ -578,11 +588,11 @@ int64_t SaveGame::AddVehicle(Vehicle const& Vehicle, Catalog const& Catalog, boo
 		Root->Set("nextTmanInvID", Value::Number(Tid));
 		Root->Set("nextInvID", Value::Number(Id + 1));
 		SetAdd(Root->Get("unlocks"), Vehicle.TypeCd);
+
 		for (unsigned int Cd : Built ? Stock.ModuleCDs : Vehicle.ModuleCDs)
 		{
 			SetAdd(Root->Get("unlocks"), Cd);
 		}
-
 	}
 
 	if (Currency("slots") < int64_t(Table->Pairs.size()))
@@ -605,6 +615,7 @@ int64_t SaveGame::CloneVehicle(int64_t Id, bool CloneCrew)
 
 	ValuePtr Table = Root->Get("vehicles");
 	ValuePtr Source = Table->Get(Id);
+
 	if (!Source)
 	{
 		throw std::runtime_error("Vehicle not found");
@@ -613,6 +624,7 @@ int64_t SaveGame::CloneVehicle(int64_t Id, bool CloneCrew)
 	ValuePtr Copy = Pickle::Read(Pickle::Write(Source));
 	ValuePtr Next = Root->Get("nextInvID");
 	int64_t Allocated = Next ? Next->AsInt(1) : 1;
+
 	for (const std::pair<ValuePtr, ValuePtr>& Pair : Table->Pairs)
 	{
 		Allocated = std::max(Allocated, Pair.first->AsInt() + 1);
@@ -639,12 +651,14 @@ int64_t SaveGame::CloneVehicle(int64_t Id, bool CloneCrew)
 
 			ValuePtr Tnext = Root->Get("nextTmanInvID");
 			int64_t Tid = Tnext ? Tnext->AsInt(1) : 1;
+
 			for (const std::pair<ValuePtr, ValuePtr>& Pair : Tankmen->Pairs)
 			{
 				Tid = std::max(Tid, Pair.first->AsInt() + 1);
 			}
 
 			ValuePtr Record = Pickle::Read(Pickle::Write(Original));
+
 			if (Record->Kind == ValueKind::Dictionary)
 			{
 				Record->Set("vehicle", Value::Number(Allocated));
@@ -654,7 +668,6 @@ int64_t SaveGame::CloneVehicle(int64_t Id, bool CloneCrew)
 			Root->Set("nextTmanInvID", Value::Number(Tid + 1));
 			Member = Value::Number(Tid);
 		}
-
 	}
 
 	Table->Set(Allocated, Copy);
@@ -674,13 +687,13 @@ size_t SaveGame::DeduplicateVehicles(Catalog const& C)
 
 	std::set<uint32_t> Seen;
 	std::vector<int64_t> Ids;
+
 	for (OwnedVehicle const& V : Inventory(C))
 	{
 		if (V.TypeCd && !Seen.insert(V.TypeCd).second)
 		{
 			Ids.push_back(V.InventoryId);
 		}
-
 	}
 
 	for (long long Id : Ids)
@@ -694,6 +707,7 @@ size_t SaveGame::DeduplicateVehicles(Catalog const& C)
 std::vector<OwnedVehicle> SaveGame::Inventory(Catalog const& C) const
 {
 	std::vector<OwnedVehicle> Out;
+
 	if (!Root)
 	{
 		return Out;
@@ -723,8 +737,8 @@ std::vector<OwnedVehicle> SaveGame::Inventory(Catalog const& C) const
 		{
 			try
 			{
-				Owned.TypeCd = Vehicle::DecodeTypeCd(Json922 ? BinaryData::Unbase64(Desc->Text)
-															 : Bytes(Desc->Text.begin(), Desc->Text.end()));
+				Owned.TypeCd = Vehicle::DecodeTypeCd(
+					Json922 ? BinaryData::Unbase64(Desc->Text) : Bytes(Desc->Text.begin(), Desc->Text.end()));
 			}
 			catch (...)
 			{
@@ -767,7 +781,6 @@ void SaveGame::RemoveVehicle(int64_t Id)
 			RemoveVehicleEntry(Key);
 			return;
 		}
-
 	}
 
 	throw std::runtime_error("Garage inventory entry not found");
@@ -800,6 +813,7 @@ void SaveGame::RemoveVehicleEntry(ValuePtr const& Key)
 						if (Record && Record->Kind == ValueKind::Dictionary)
 						{
 							Record->Set("vehicle", Value::Number(0));
+
 							if (Record->Get("vehicleID"))
 							{
 								Record->Set("vehicleID", Value::Number(0));
@@ -809,13 +823,9 @@ void SaveGame::RemoveVehicleEntry(ValuePtr const& Key)
 							{
 								Record->Set("vehicleInvID", Value::Number(0));
 							}
-
 						}
-
 					}
-
 				}
-
 			}
 
 			Table->Pairs.erase(It);
@@ -823,7 +833,6 @@ void SaveGame::RemoveVehicleEntry(ValuePtr const& Key)
 
 			return;
 		}
-
 	}
 
 	throw std::runtime_error("Garage inventory entry not found");

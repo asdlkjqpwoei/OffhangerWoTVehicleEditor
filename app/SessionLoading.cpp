@@ -6,6 +6,7 @@ using winrt::resume_background;
 IAsyncAction EditorWindow::OpenSavePath(FileSystem::path Path)
 {
 	std::shared_ptr<EditorWindow> Lifetime = shared_from_this();
+
 	if (Working)
 	{
 		co_return;
@@ -28,6 +29,7 @@ IAsyncAction EditorWindow::OpenSavePath(FileSystem::path Path)
 
 	co_await UiThread;
 	SetWorking(false);
+
 	if (Failure)
 	{
 		std::rethrow_exception(Failure);
@@ -35,6 +37,7 @@ IAsyncAction EditorWindow::OpenSavePath(FileSystem::path Path)
 
 	SaveData = std::move(Loaded);
 	Preferences.LastSave = Path;
+
 	if (!GameProcess::IsRunning())
 	{
 		Preferences.Save();
@@ -47,6 +50,7 @@ IAsyncAction EditorWindow::OpenSavePath(FileSystem::path Path)
 IAsyncAction EditorWindow::RestoreSession()
 {
 	std::shared_ptr<EditorWindow> Lifetime = shared_from_this();
+
 	if (Working || RestoringSession)
 	{
 		co_return;
@@ -77,6 +81,7 @@ IAsyncAction EditorWindow::RestoreSession()
 
 			co_await UiThread;
 			SetWorking(false);
+
 			if (Failure)
 			{
 				std::rethrow_exception(Failure);
@@ -106,16 +111,14 @@ IAsyncAction EditorWindow::RestoreSession()
 				{
 					SetStatus(Tr("Session.SaveMissing") + UiText::HString(FileIO::PathUtf8(Save)));
 				}
-
 			}
-
 		}
-
 	}
 	catch (std::exception const& Error)
 	{
 		SetWorking(false);
 		BaselineError = Error.what();
+
 		if (!NativeDefaults)
 		{
 			BuildShell();
@@ -132,6 +135,7 @@ IAsyncAction EditorWindow::RestoreSession()
 	}
 
 	RestoringSession = false;
+
 	if (CloseRequested)
 	{
 		RequestClose();

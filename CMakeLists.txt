@@ -100,5 +100,14 @@ set(CPACK_PACKAGE_FILE_NAME "${CPACK_PACKAGE_NAME}")
 set(CPACK_PACKAGE_DIRECTORY "${CMAKE_BINARY_DIR}/packages")
 set(CPACK_SOURCE_GENERATOR ZIP)
 set(CPACK_SOURCE_PACKAGE_FILE_NAME "${CPACK_PACKAGE_NAME}-Source")
-set(CPACK_SOURCE_IGNORE_FILES "/build/;/bin/;/.git/;/.vs/;/.agents/;/.codex/;/Cache/;/settings.yaml$;/script[.]pkg$;/defaults.yaml$;/Notice[.]md$;/WORKLOG.md$;/RedesignWork.md$;/assets/Defaults/scripts[.]pkg$;[.]user$;[.]ohcache$;[.]ohvehicles$;[.]dat$")
+# Anchor exclusions to this checkout. A parent directory can itself be named .pipeline, docs, or build.
+string(REGEX QUOTE SourceRootPattern "${CMAKE_CURRENT_SOURCE_DIR}")
+set(CPACK_VERBATIM_VARIABLES TRUE)
+set(CPACK_SOURCE_IGNORE_FILES
+	"^${SourceRootPattern}/(build|bin|docs|[.]pipeline|[.]git|[.]vs|[.]agents|[.]codex|Cache)(/|$)"
+	"^${SourceRootPattern}/(settings[.]yaml|script[.]pkg|defaults[.]yaml|Notice[.]md|WORKLOG[.]md|RedesignWork[.]md)$"
+	"^${SourceRootPattern}/assets/Defaults/[^/]*[.]pkg$"
+	"/__pycache__/"
+	"[.](user|ohcache|ohvehicles|dat|pyc)$"
+)
 include(CPack)

@@ -17,6 +17,7 @@ std::string YamlFile::Emit(YAML::Node const& Document)
 	YAML::Emitter Emitter;
 	Emitter.SetIndent(2);
 	Emitter << Document;
+
 	if (!Emitter.good())
 	{
 		throw std::runtime_error("Cannot serialize YAML configuration");

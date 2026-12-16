@@ -1,7 +1,7 @@
 #include "EditorWindow.h"
 
-void EditorWindow::BindDeferredEdit(Controls::TextBox const& Input,
-									std::function<bool(Controls::TextBox const&)> Commit)
+void EditorWindow::BindDeferredEdit(
+	Controls::TextBox const& Input, std::function<bool(Controls::TextBox const&)> Commit)
 {
 	// Event handlers refer to their sender, so retired text boxes do not own themselves.
 	Input.TextChanged(
@@ -30,7 +30,6 @@ bool EditorWindow::FlushTextEdits(bool Force, void* Only)
 		{
 			Ready.push_back(Key);
 		}
-
 	}
 
 	bool Valid = true;
@@ -49,7 +48,6 @@ bool EditorWindow::FlushTextEdits(bool Force, void* Only)
 				{
 					continue;
 				}
-
 			}
 			catch (std::exception const& Error)
 			{
@@ -64,7 +62,6 @@ bool EditorWindow::FlushTextEdits(bool Force, void* Only)
 			PendingTextEdits.emplace(Key, std::move(Edit));
 			Valid = false;
 		}
-
 	}
 
 	CommittingText = false;
@@ -72,8 +69,8 @@ bool EditorWindow::FlushTextEdits(bool Force, void* Only)
 	return Valid;
 }
 
-void EditorWindow::OnDeferredTextChanged(std::function<bool(Controls::TextBox const&)> const& Commit,
-										 IInspectable const& Sender)
+void EditorWindow::OnDeferredTextChanged(
+	std::function<bool(Controls::TextBox const&)> const& Commit, IInspectable const& Sender)
 {
 	if (CommittingText || Working)
 	{
@@ -81,6 +78,7 @@ void EditorWindow::OnDeferredTextChanged(std::function<bool(Controls::TextBox co
 	}
 
 	Controls::TextBox Input = Sender.as<Controls::TextBox>();
+
 	if (Input == ArmorThickness && UpdatingArmor)
 	{
 		return;
@@ -88,8 +86,8 @@ void EditorWindow::OnDeferredTextChanged(std::function<bool(Controls::TextBox co
 
 	if (!Input.IsReadOnly())
 	{
-		PendingTextEdits[winrt::get_abi(Input)] = {winrt::make_weak(Input), Commit,
-												   std::chrono::steady_clock::now(), false};
+		PendingTextEdits[winrt::get_abi(Input)] = {
+			winrt::make_weak(Input), Commit, std::chrono::steady_clock::now(), false};
 	}
 }
 
@@ -116,6 +114,7 @@ void EditorWindow::SetWorking(bool Value, char const* StatusKey)
 	WorkProgress.IsIndeterminate(Value);
 	WorkProgress.Visibility(Value ? Xaml::Visibility::Visible : Xaml::Visibility::Collapsed);
 	Navigation.IsEnabled(!Value);
+
 	if (StatusKey)
 	{
 		SetStatus(Tr(StatusKey));

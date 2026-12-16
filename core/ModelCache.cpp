@@ -9,6 +9,7 @@ static bool IsArmorSection(Section const& Node)
 static void RemoveArmor(Section& Node)
 {
 	std::erase_if(Node.Children, IsArmorSection);
+
 	for (Section& Child : Node.Children)
 	{
 		RemoveArmor(Child);
@@ -26,22 +27,26 @@ static uint32_t GeometryFingerprint(DataSection Definition)
 static std::string SelectionKey(Vehicle const& Vehicle, AssemblySelection const& Selection)
 {
 	return Vehicle.Name + "|" + Selection.Chassis + "|" + std::to_string(Selection.TurretSlot) + "|" +
-		   Selection.Turret + "|" + Selection.Gun + "|collision";
+		Selection.Turret + "|" + Selection.Gun + "|collision";
 }
 
-std::optional<Mesh> ModelCache::Load(FileSystem::path const& Folder, std::string const& Signature,
-									 Vehicle const& Vehicle, DataSection const& Definition,
-									 AssemblySelection const& Selection)
+std::optional<Mesh> ModelCache::Load(FileSystem::path const& Folder,
+	std::string const& Signature,
+	Vehicle const& Vehicle,
+	DataSection const& Definition,
+	AssemblySelection const& Selection)
 {
 	FileSystem::path Path = ModelCache::Path(Folder, Vehicle, Selection);
 	FileSystem::path MetadataPath = Path;
 	MetadataPath.replace_extension(L"yaml");
+
 	if (!FileSystem::is_regular_file(Path) || !FileSystem::is_regular_file(MetadataPath))
 	{
 		return {};
 	}
 
 	YAML::Node Metadata = YamlFile::Read(MetadataPath);
+
 	if (Metadata["format"].as<std::string>() != "OffHanger.ArmorCache" ||
 		Metadata["selection"].as<std::string>() != SelectionKey(Vehicle, Selection) ||
 		Metadata["signature"].as<std::string>() != Signature ||
@@ -51,6 +56,7 @@ std::optional<Mesh> ModelCache::Load(FileSystem::path const& Folder, std::string
 	}
 
 	Bytes Data = FileIO::Read(Path);
+
 	if (BinaryData::Crc32(Data) != Metadata["crc"].as<uint32_t>())
 	{
 		return {};
@@ -62,17 +68,21 @@ std::optional<Mesh> ModelCache::Load(FileSystem::path const& Folder, std::string
 	return Result;
 }
 
-FileSystem::path ModelCache::Path(FileSystem::path const& Folder, Vehicle const& Vehicle,
-								  AssemblySelection const& Selection)
+FileSystem::path ModelCache::Path(
+	FileSystem::path const& Folder, Vehicle const& Vehicle, AssemblySelection const& Selection)
 {
 	std::string Key = SelectionKey(Vehicle, Selection);
 	return Folder /
-		   TextUtils::Wide("armor-" + std::to_string(BinaryData::Crc32(Bytes(Key.begin(), Key.end()))) +
-						   ".meshbin");
+		TextUtils::Wide(
+			"armor-" + std::to_string(BinaryData::Crc32(Bytes(Key.begin(), Key.end()))) + ".meshbin");
 }
 
-void ModelCache::Save(FileSystem::path const& Folder, std::string const& Signature, Vehicle const& Vehicle,
-					  DataSection const& Definition, AssemblySelection const& Selection, Mesh const& Geometry)
+void ModelCache::Save(FileSystem::path const& Folder,
+	std::string const& Signature,
+	Vehicle const& Vehicle,
+	DataSection const& Definition,
+	AssemblySelection const& Selection,
+	Mesh const& Geometry)
 {
 	if (GameProcess::IsRunning())
 	{

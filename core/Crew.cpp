@@ -24,13 +24,13 @@ static std::string CrewThemeKey(CrewGroup const& Group)
 	}
 
 	std::string Key = TextUtils::Lower(Group.Key), Tags = TextUtils::Lower(Group.Tags);
+
 	for (std::string_view Prefix : {"men_", "women_"})
 	{
 		if (Key.starts_with(Prefix))
 		{
 			Key.erase(0, Prefix.size());
 		}
-
 	}
 
 	if (Key.find("twitch") != Key.npos)
@@ -65,6 +65,7 @@ static std::string CrewThemeKey(CrewGroup const& Group)
 			"^(?:tankmen_|commander_)?(bp(?:[0-9]+|h)|bp-commander-[0-9]+|pm[0-9]+|mtlb[0-9]+|auc)(?:_|$).*"),
 		RoleSuffix("[_]?(?:commander|gunner|driver|radioman|loader)(?:[a-z0-9]*)(?:_[a-z]+)?$");
 	std::smatch Match;
+
 	if (std::regex_match(Key, Match, Event) || std::regex_match(Key, Match, Campaign))
 	{
 		return Match[1];
@@ -83,6 +84,7 @@ static std::string CrewThemeKey(CrewGroup const& Group)
 static std::vector<uint16_t> Ids(Section const* Section)
 {
 	std::vector<uint16_t> Out;
+
 	if (!Section)
 	{
 		return Out;
@@ -91,12 +93,14 @@ static std::vector<uint16_t> Ids(Section const* Section)
 	for (size_t Pos = 0; Pos < Section->Value.size();)
 	{
 		unsigned long long Begin = Section->Value.find_first_of("0123456789", Pos);
+
 		if (Begin == std::string::npos)
 		{
 			break;
 		}
 
 		unsigned long long End = Section->Value.find_first_not_of("0123456789", Begin);
+
 		if (End == std::string::npos)
 		{
 			End = Section->Value.size();
@@ -105,6 +109,7 @@ static std::vector<uint16_t> Ids(Section const* Section)
 		unsigned Id{};
 		std::from_chars_result Parsed =
 			std::from_chars(Section->Value.data() + Begin, Section->Value.data() + End, Id);
+
 		if (Parsed.ec == std::errc{} && Id <= 65535)
 		{
 			Out.push_back(uint16_t(Id));
@@ -123,15 +128,13 @@ static std::vector<uint16_t> Ids(Section const* Section)
 			if (N != S.npos)
 			{
 				unsigned long Id = std::stoul(S.substr(N));
+
 				if (Id <= 65535)
 				{
 					Out.push_back(uint16_t(Id));
 				}
-
 			}
-
 		}
-
 	}
 
 	return Out;
@@ -140,7 +143,7 @@ static std::vector<uint16_t> Ids(Section const* Section)
 static uint64_t PassportKey(CrewInfo const& Info)
 {
 	return uint64_t(Info.Nation) << 48 | uint64_t(Info.Passport.First) << 32 |
-		   uint64_t(Info.Passport.Last) << 16 | Info.Passport.Icon;
+		uint64_t(Info.Passport.Last) << 16 | Info.Passport.Icon;
 }
 
 static void PutBE16(Bytes& D, uint16_t V)
@@ -149,14 +152,18 @@ static void PutBE16(Bytes& D, uint16_t V)
 	D.push_back(uint8_t(V));
 }
 
-static void ReadCrewNames(Section const& Group, Catalog const& Catalog, int Ni, char const* Field,
-						  std::unordered_map<uint32_t, std::string>& Target)
+static void ReadCrewNames(Section const& Group,
+	Catalog const& Catalog,
+	int Ni,
+	char const* Field,
+	std::unordered_map<uint32_t, std::string>& Target)
 {
 	if (Section const* Names = Group.Child(Field))
 	{
 		for (Section const& Name : Names->Children)
 		{
 			unsigned long long Begin = Name.Name.find_first_of("0123456789");
+
 			if (Begin == Name.Name.npos)
 			{
 				continue;
@@ -167,6 +174,7 @@ static void ReadCrewNames(Section const& Group, Catalog const& Catalog, int Ni, 
 			if (Id <= 65535)
 			{
 				std::string Text = Catalog.Localization(Name.Value);
+
 				if (TextUtils::Lower(TextUtils::Trim(Text)) == "?empty?")
 				{
 					Text.clear();
@@ -174,9 +182,7 @@ static void ReadCrewNames(Section const& Group, Catalog const& Catalog, int Ni, 
 
 				Target[(uint32_t(Ni) << 16) | Id] = std::move(Text);
 			}
-
 		}
-
 	}
 }
 
@@ -222,14 +228,13 @@ static ValuePtr* Slot(ValuePtr& P, std::string const& Key)
 		{
 			return &EntryValue;
 		}
-
 	}
 
 	return nullptr;
 }
 
-Bytes CrewDescriptor::Build(int Nation, uint16_t Vehicle, int Role, Passport P, bool Female, bool Premium,
-							bool Old)
+Bytes CrewDescriptor::Build(
+	int Nation, uint16_t Vehicle, int Role, Passport P, bool Female, bool Premium, bool Old)
 {
 	if (Nation < 0 || Nation > 15 || Role < 1 || Role > 5)
 	{
@@ -295,6 +300,7 @@ CrewInfo CrewDescriptor::Parse(Bytes const& D, bool Old)
 
 	CrewInfo R;
 	R.Nation = D[0] >> 4;
+
 	if ((D[0] & 15) != 8)
 	{
 		throw std::runtime_error("Not a tankman descriptor");
@@ -304,6 +310,7 @@ CrewInfo CrewDescriptor::Parse(Bytes const& D, bool Old)
 	{
 		unsigned char Count = D[5];
 		size_t Flag = 6ull + Count;
+
 		if (Flag + 13 > D.size())
 		{
 			throw std::runtime_error("Truncated 0.9.22 crew descriptor");
@@ -316,8 +323,8 @@ CrewInfo CrewDescriptor::Parse(Bytes const& D, bool Old)
 		R.Female = (Flags & 32) != 0;
 		R.Premium = (Flags & 64) != 0;
 		R.PassportOffset = Flag + 1;
-		R.Passport = {BinaryData::U16(D, Flag + 1), BinaryData::U16(D, Flag + 3),
-					  BinaryData::U16(D, Flag + 5)};
+		R.Passport = {
+			BinaryData::U16(D, Flag + 1), BinaryData::U16(D, Flag + 3), BinaryData::U16(D, Flag + 5)};
 		R.FreeXp = BinaryData::U32(D, Flag + 9);
 
 		return R;
@@ -345,6 +352,7 @@ CrewInfo CrewDescriptor::Parse(Bytes const& D, bool Old)
 	R.EfficiencyXp = (uint32_t(D[Pos] & 1) << 16) | (uint32_t(D[Pos + 1]) << 8) | D[Pos + 2];
 	Pos += 3;
 	unsigned char Skills = D[Pos++];
+
 	if (Pos + size_t(Skills) + 1 > D.size())
 	{
 		throw std::runtime_error("Truncated crew skills");
@@ -388,8 +396,8 @@ CrewInfo CrewDescriptor::Parse(Bytes const& D, bool Old)
 	return R;
 }
 
-Bytes CrewDescriptor::ChangePassport(Bytes const& Original, Passport Passport, bool Female, bool Premium,
-									 bool Old)
+Bytes CrewDescriptor::ChangePassport(
+	Bytes const& Original, Passport Passport, bool Female, bool Premium, bool Old)
 {
 	CrewInfo Info = CrewDescriptor::Parse(Original, Old);
 	Bytes D = Original;
@@ -440,13 +448,13 @@ Bytes CrewDescriptor::ChangeVehicle(Bytes const& Original, uint16_t Vehicle, boo
 int CrewDescriptor::RoleId(std::string_view Name)
 {
 	static std::string_view const Roles[] = {"commander", "radioman", "driver", "gunner", "loader"};
+
 	for (int Index = 0; Index < 5; ++Index)
 	{
 		if (Name == Roles[Index])
 		{
 			return Index + 1;
 		}
-
 	}
 
 	return 0;
@@ -481,19 +489,17 @@ void CrewCatalog::Scan(Catalog const& Catalog)
 				{
 					BrotherhoodSkill = uint8_t(Roles->Children.size() + Index + 1);
 				}
-
 			}
-
 		}
-
 	}
 
-	static std::vector<std::string> const Nations = {"ussr",  "germany", "usa",	   "china",	 "france", "uk",
-													 "japan", "czech",	 "sweden", "poland", "italy"};
+	static std::vector<std::string> const Nations = {
+		"ussr", "germany", "usa", "china", "france", "uk", "japan", "czech", "sweden", "poland", "italy"};
 
 	for (size_t Ni = 0; Ni < Nations.size(); ++Ni)
 	{
 		Resource const* R = Catalog.GetResources().Find("scripts/item_defs/tankmen/" + Nations[Ni] + ".xml");
+
 		if (!R)
 		{
 			continue;
@@ -504,6 +510,7 @@ void CrewCatalog::Scan(Catalog const& Catalog)
 		for (char const* const& Container : {"normalGroups", "premiumGroups"})
 		{
 			Section* Root = Doc.GetRoot().Child(Container);
+
 			if (!Root)
 			{
 				continue;
@@ -513,6 +520,7 @@ void CrewCatalog::Scan(Catalog const& Catalog)
 			{
 				std::vector<uint16_t> First = Ids(Group.Child("firstNames")),
 									  Last = Ids(Group.Child("lastNames")), Icons = Ids(Group.Child("icons"));
+
 				if (First.empty() || Last.empty() || Icons.empty())
 				{
 					continue;
@@ -524,6 +532,7 @@ void CrewCatalog::Scan(Catalog const& Catalog)
 				Result.Key = Group.Name;
 				Result.Tags = Group.Text("tags");
 				Result.Label = Catalog.Localization(Group.Text("userString", Group.Name));
+
 				if (Result.Label.empty() || Result.Label.starts_with('#') ||
 					TextUtils::Lower(TextUtils::Trim(Result.Label)) == "?empty?")
 				{
@@ -532,6 +541,7 @@ void CrewCatalog::Scan(Catalog const& Catalog)
 
 				std::string ThemeLabel =
 					Catalog.Localization("#tooltips:notrecruitedtankman/" + Group.Name + "/label");
+
 				if (!ThemeLabel.empty() && !ThemeLabel.starts_with('#') &&
 					TextUtils::Lower(TextUtils::Trim(ThemeLabel)) != "?empty?")
 				{
@@ -540,7 +550,7 @@ void CrewCatalog::Scan(Catalog const& Catalog)
 
 				Result.Premium = std::string(Container) == "premiumGroups";
 				Result.Female = TextUtils::Lower(Group.Text("sex")) == "female" ||
-								TextUtils::Lower(Group.Name).starts_with("women");
+					TextUtils::Lower(Group.Name).starts_with("women");
 				static std::regex const OrdinaryPattern("(?:men|women)[0-9]+");
 				Result.Special = !std::regex_match(Group.Name, OrdinaryPattern);
 				std::string RoleText = TextUtils::Trim(Group.Text("roles"));
@@ -552,8 +562,8 @@ void CrewCatalog::Scan(Catalog const& Catalog)
 					{
 						Result.AllowedRoles.push_back(Id);
 					}
-
 				}
+
 				if (RoleText.empty())
 				{
 					Result.AllowedRoles = {1, 2, 3, 4, 5};
@@ -562,6 +572,7 @@ void CrewCatalog::Scan(Catalog const& Catalog)
 				Result.Theme = CrewThemeKey(Result);
 				Result.ThemeLabel =
 					Result.Theme == TextUtils::Lower(Group.Name) ? Result.Label : Result.Theme;
+
 				if (Result.Theme.starts_with("bp-commander-") && Result.Label != Group.Name)
 				{
 					Result.ThemeLabel = Result.Label;
@@ -574,8 +585,9 @@ void CrewCatalog::Scan(Catalog const& Catalog)
 				static std::regex const VehicleTagPattern("[a-z]+:[A-Za-z0-9_]+");
 
 				for (std::sregex_iterator Match(Result.Tags.begin(), Result.Tags.end(), VehicleTagPattern),
-					 End;
-					 Match != End; ++Match)
+					End;
+					Match != End;
+					++Match)
 				{
 					if (Vehicle const* Vehicle = Catalog.ByName(Match->str()))
 					{
@@ -583,9 +595,7 @@ void CrewCatalog::Scan(Catalog const& Catalog)
 						{
 							Result.BoundVehicles.push_back(Vehicle->Name);
 						}
-
 					}
-
 				}
 
 				for (Vehicle const& Vehicle : Catalog.GetVehicles())
@@ -595,7 +605,6 @@ void CrewCatalog::Scan(Catalog const& Catalog)
 						Result.RecruitmentVehicle = uint16_t(Vehicle.Id);
 						break;
 					}
-
 				}
 
 				if (!Result.BoundVehicles.empty())
@@ -606,6 +615,7 @@ void CrewCatalog::Scan(Catalog const& Catalog)
 				}
 
 				unsigned long long Count = std::max({First.size(), Last.size(), Icons.size()});
+
 				for (size_t N = 0; N < Count; ++N)
 				{
 					Result.Members.push_back(
@@ -619,7 +629,7 @@ void CrewCatalog::Scan(Catalog const& Catalog)
 					decltype(LastNames)::iterator Family = LastNames.find((uint32_t(Ni) << 16) | Member.Last);
 					Result.MemberNames.push_back(
 						TextUtils::Trim((Given == FirstNames.end() ? "" : Given->second) + " " +
-										(Family == LastNames.end() ? "" : Family->second)));
+							(Family == LastNames.end() ? "" : Family->second)));
 					std::string IconName;
 
 					if (Section const* IconTable = Group.Child("icons"))
@@ -634,21 +644,19 @@ void CrewCatalog::Scan(Catalog const& Catalog)
 								IconName = TextUtils::Lower(Icon.Value);
 								break;
 							}
-
 						}
-
 					}
 
 					int Role = 0;
 
 					for (const std::pair<std::string, int>& Pair :
-						 std::vector<std::pair<std::string, int>>{{"commander", 1},
-																  {"gunner", 4},
-																  {"driver", 3},
-																  {"radioman", 2},
-																  {"radio", 2},
-																  {"operator", 2},
-																  {"loader", 5}})
+						std::vector<std::pair<std::string, int>>{{"commander", 1},
+							{"gunner", 4},
+							{"driver", 3},
+							{"radioman", 2},
+							{"radio", 2},
+							{"operator", 2},
+							{"loader", 5}})
 					{
 						const std::string& Name = Pair.first;
 						const int& Id = Pair.second;
@@ -658,7 +666,6 @@ void CrewCatalog::Scan(Catalog const& Catalog)
 							Role = Id;
 							break;
 						}
-
 					}
 
 					Result.MemberRoles.push_back(Role);
@@ -673,9 +680,7 @@ void CrewCatalog::Scan(Catalog const& Catalog)
 
 				Groups.push_back(std::move(Result));
 			}
-
 		}
-
 	}
 
 	for (size_t Index = 0; Index < Groups.size(); ++Index)
@@ -686,19 +691,19 @@ void CrewCatalog::Scan(Catalog const& Catalog)
 			Info.Nation = Groups[Index].NationId;
 			Info.Passport = Member;
 			uint64_t Key = PassportKey(Info);
+
 			if (!PassportGroups.contains(Key) || Groups[Index].Special)
 			{
 				PassportGroups[Key] = Index;
 			}
 
 			std::vector<size_t>& ByIcon = IconGroups[(uint32_t(Info.Nation) << 16) | Member.Icon];
+
 			if (std::find(ByIcon.begin(), ByIcon.end(), Index) == ByIcon.end())
 			{
 				ByIcon.push_back(Index);
 			}
-
 		}
-
 	}
 }
 
@@ -730,9 +735,7 @@ CrewGroup const* CrewCatalog::GroupFor(CrewInfo const& Info) const
 			{
 				return &Group;
 			}
-
 		}
-
 	}
 
 	return nullptr;
@@ -751,19 +754,19 @@ std::string CrewCatalog::NameFor(CrewInfo const& Info) const
 	decltype(LastNames)::const_iterator Last =
 		LastNames.find((uint32_t(Info.Nation) << 16) | Info.Passport.Last);
 	return TextUtils::Trim((First == FirstNames.end() ? "" : First->second) + " " +
-						   (Last == LastNames.end() ? "" : Last->second));
+		(Last == LastNames.end() ? "" : Last->second));
 }
 
 CrewGroup const* CrewCatalog::Ordinary(int Nation, bool Female) const
 {
 	char const* Name = Female ? "women1" : "men1";
+
 	for (CrewGroup const& G : Groups)
 	{
 		if (G.NationId == Nation && G.Key == Name)
 		{
 			return &G;
 		}
-
 	}
 
 	return nullptr;
@@ -772,6 +775,7 @@ CrewGroup const* CrewCatalog::Ordinary(int Nation, bool Female) const
 std::vector<CrewSlot> CrewAssignments::Slots(SaveGame& Save, std::set<int64_t> const& Selected)
 {
 	std::vector<CrewSlot> Out;
+
 	if (!Save.GetRoot())
 	{
 		return Out;
@@ -801,6 +805,7 @@ std::vector<CrewSlot> CrewAssignments::Slots(SaveGame& Save, std::set<int64_t> c
 			}
 
 			ValuePtr Crew = VehicleRecord->Get("crew");
+
 			if (!Crew)
 			{
 				continue;
@@ -819,9 +824,7 @@ std::vector<CrewSlot> CrewAssignments::Slots(SaveGame& Save, std::set<int64_t> c
 				{
 				}
 			}
-
 		}
-
 	}
 	else
 	{
@@ -833,6 +836,7 @@ std::vector<CrewSlot> CrewAssignments::Slots(SaveGame& Save, std::set<int64_t> c
 			const ValuePtr& EntryValue = Pair.second;
 
 			ValuePtr Crew = EntryValue->Get("crew");
+
 			if (!Crew)
 			{
 				continue;
@@ -844,12 +848,11 @@ std::vector<CrewSlot> CrewAssignments::Slots(SaveGame& Save, std::set<int64_t> c
 				{
 					Owners[Member->AsInt(-1)] = EntryKey->AsInt();
 				}
-
 			}
-
 		}
 
 		ValuePtr Tankmen = Save.GetRoot()->Get("tankmen");
+
 		if (!Tankmen)
 		{
 			return Out;
@@ -861,12 +864,14 @@ std::vector<CrewSlot> CrewAssignments::Slots(SaveGame& Save, std::set<int64_t> c
 			ValuePtr& EntryValue = Pair.second;
 
 			int64_t Id = EntryKey->AsInt(-1), Vid = Owners.contains(Id) ? Owners[Id] : 0;
+
 			if (!Selected.empty() && !Selected.contains(Vid))
 			{
 				continue;
 			}
 
 			ValuePtr* Target = &EntryValue;
+
 			if (EntryValue->Kind == ValueKind::Dictionary)
 			{
 				Target = Slot(EntryValue, "compDescr");
@@ -887,14 +892,16 @@ std::vector<CrewSlot> CrewAssignments::Slots(SaveGame& Save, std::set<int64_t> c
 			{
 			}
 		}
-
 	}
 
 	return Out;
 }
 
-size_t CrewAssignments::AssignGroup(SaveGame& Save, CrewCatalog const& C, std::vector<size_t> const& Groups,
-									std::set<int64_t> const& Selected, bool Preview)
+size_t CrewAssignments::AssignGroup(SaveGame& Save,
+	CrewCatalog const& C,
+	std::vector<size_t> const& Groups,
+	std::set<int64_t> const& Selected,
+	bool Preview)
 {
 	if (!Save.GetRoot())
 	{
@@ -909,20 +916,20 @@ size_t CrewAssignments::AssignGroup(SaveGame& Save, CrewCatalog const& C, std::v
 	size_t Changed = 0;
 	std::vector<CrewSlot> Slots = CrewAssignments::Slots(Save, Selected);
 	std::map<std::pair<int64_t, int>, std::vector<CrewSlot const*>> Mounted;
+
 	for (CrewSlot const& Slot : Slots)
 	{
 		if (Slot.VehicleId)
 		{
 			Mounted[{Slot.VehicleId, Slot.Info.Nation}].push_back(&Slot);
 		}
-
 	}
 
 	struct Candidate
 	{
-		CrewGroup const* Group;
-		size_t Member;
-		int Role;
+			CrewGroup const* Group;
+			size_t Member;
+			int Role;
 	};
 
 	// Reserve role-specific portraits across the entire combined theme before
@@ -937,6 +944,7 @@ size_t CrewAssignments::AssignGroup(SaveGame& Save, CrewCatalog const& C, std::v
 		for (unsigned long long Index : Groups)
 		{
 			CrewGroup const& Group = C.GetGroups().at(Index);
+
 			if (Group.NationId != Owner.second)
 			{
 				continue;
@@ -947,7 +955,6 @@ size_t CrewAssignments::AssignGroup(SaveGame& Save, CrewCatalog const& C, std::v
 				Candidates.push_back(
 					{&Group, Member, Member < Group.MemberRoles.size() ? Group.MemberRoles[Member] : 0});
 			}
-
 		}
 
 		if (Candidates.empty())
@@ -969,9 +976,7 @@ size_t CrewAssignments::AssignGroup(SaveGame& Save, CrewCatalog const& C, std::v
 					Used[Index] = true;
 					break;
 				}
-
 			}
-
 		}
 
 		size_t Repeat = 0;
@@ -988,22 +993,22 @@ size_t CrewAssignments::AssignGroup(SaveGame& Save, CrewCatalog const& C, std::v
 
 			Candidate const& Choice = Candidates[Assignments[Seat]];
 			CrewSlot const& Slot = *Members[Seat];
-			Bytes Descriptor = CrewDescriptor::ChangePassport(
-				Slot.Descriptor, Choice.Group->Members[Choice.Member], Choice.Group->Female,
-				Choice.Group->Premium, Save.IsLegacyJson());
+			Bytes Descriptor = CrewDescriptor::ChangePassport(Slot.Descriptor,
+				Choice.Group->Members[Choice.Member],
+				Choice.Group->Female,
+				Choice.Group->Premium,
+				Save.IsLegacyJson());
 
 			if (Descriptor != Slot.Descriptor)
 			{
 				++Changed;
+
 				if (!Preview)
 				{
 					Replace(Slot, Descriptor);
 				}
-
 			}
-
 		}
-
 	}
 
 	if (Changed && !Preview)
@@ -1037,16 +1042,20 @@ size_t CrewAssignments::RecruitGroup(SaveGame& Save, CrewGroup const& Group, siz
 
 	ValuePtr Next = Save.GetRoot()->Get("nextTmanInvID");
 	int64_t Id = Next ? Next->AsInt(1) : 1;
+
 	for (const std::pair<std::shared_ptr<Value>, std::shared_ptr<Value>>& Pair : Table->Pairs)
 	{
 		Id = std::max(Id, Pair.first->AsInt() + 1);
 	}
 
 	std::set<std::tuple<int, uint16_t, uint16_t, uint16_t>> Existing;
+
 	for (CrewSlot const& Member : CrewAssignments::Slots(Save))
 	{
-		Existing.emplace(Member.Info.Nation, Member.Info.Passport.First, Member.Info.Passport.Last,
-						 Member.Info.Passport.Icon);
+		Existing.emplace(Member.Info.Nation,
+			Member.Info.Passport.First,
+			Member.Info.Passport.Last,
+			Member.Info.Passport.Icon);
 	}
 
 	size_t Added = 0;
@@ -1054,6 +1063,7 @@ size_t CrewAssignments::RecruitGroup(SaveGame& Save, CrewGroup const& Group, siz
 	for (size_t I = 0; I < Count; ++I)
 	{
 		Passport const& Passport = Group.Members[I % Group.Members.size()];
+
 		if (!Existing.emplace(Group.NationId, Passport.First, Passport.Last, Passport.Icon).second)
 		{
 			continue;
@@ -1061,11 +1071,15 @@ size_t CrewAssignments::RecruitGroup(SaveGame& Save, CrewGroup const& Group, siz
 
 		ValuePtr Record = Value::Make(ValueKind::Dictionary);
 		int Role = I % Group.Members.size() < Group.MemberRoles.size()
-					   ? Group.MemberRoles[I % Group.Members.size()]
-					   : 0;
-		Record->Set("compDescr", Value::FromBytes(CrewDescriptor::Build(
-									 Group.NationId, Group.RecruitmentVehicle, Role ? Role : 1, Passport,
-									 Group.Female, Group.Premium)));
+			? Group.MemberRoles[I % Group.Members.size()]
+			: 0;
+		Record->Set("compDescr",
+			Value::FromBytes(CrewDescriptor::Build(Group.NationId,
+				Group.RecruitmentVehicle,
+				Role ? Role : 1,
+				Passport,
+				Group.Female,
+				Group.Premium)));
 		Record->Set("vehicle", Value::Number(0));
 		Table->Set(Id++, Record);
 		++Added;

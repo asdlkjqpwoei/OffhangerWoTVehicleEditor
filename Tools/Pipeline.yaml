@@ -1,0 +1,24 @@
+ConfigurePreset: vs2026
+CppStandard: 20
+SourceRoots:
+- app
+- core
+- tests
+ExcludeRoots:
+- third_party
+VisualStudioEntry: build/OffHangerWoTOfflineVehicleEditor.slnx
+Configurations:
+  Debug:
+    WorkflowPreset: debug
+  Release:
+    WorkflowPreset: release
+RequiredCTest:
+- editor-core
+Package: CPackZip
+CheckSourceArchive: true
+Name: OffHangerWoTOfflineVehicleEditor
+SchemaVersion: 1
+RequiredFiles:
+- OffHangerWoTOfflineVehicleEditor.exe
+- README.md
+NativeApp: bin/{config}/OffHangerWoTOfflineVehicleEditor.exe
