@@ -21,11 +21,11 @@ namespace
 	// ListView creates and recycles only the containers near the viewport.
 	struct ListText : implements<ListText, winrt::Windows::Foundation::IStringable>
 	{
-			hstring Text;
+		hstring Text;
 
-			explicit ListText(hstring Value) : Text(std::move(Value)) {}
+		explicit ListText(hstring Value) : Text(std::move(Value)) {}
 
-			hstring ToString() const { return Text; }
+		hstring ToString() const { return Text; }
 	};
 } // namespace
 

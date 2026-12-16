@@ -6,9 +6,9 @@
 // cache must never replace the original client defaults.
 class DefaultResources
 {
-		std::shared_ptr<Archive const> Package;
-		std::map<std::string, ZipEntry> Definitions;
-		std::string Client;
+	std::shared_ptr<Archive const> Package;
+	std::map<std::string, ZipEntry> Definitions;
+	std::string Client;
 
 	public:
 		explicit DefaultResources(FileSystem::path const& Folder);

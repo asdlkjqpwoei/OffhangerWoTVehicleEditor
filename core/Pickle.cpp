@@ -285,11 +285,11 @@ namespace
 {
 	class Reader
 	{
-			Bytes const& Data;
-			uint64_t MaximumStringSize;
-			size_t Pos = 0, Count = 0;
-			std::vector<ValuePtr> Stack;
-			std::unordered_map<uint32_t, ValuePtr> Memo;
+		Bytes const& Data;
+		uint64_t MaximumStringSize;
+		size_t Pos = 0, Count = 0;
+		std::vector<ValuePtr> Stack;
+		std::unordered_map<uint32_t, ValuePtr> Memo;
 
 		protected:
 			uint8_t Byte()
@@ -707,8 +707,8 @@ namespace
 
 	class Writer
 	{
-			Bytes Out{128, 2};
-			std::unordered_map<Value const*, uint32_t> Memo;
+		Bytes Out{128, 2};
+		std::unordered_map<Value const*, uint32_t> Memo;
 
 		protected:
 			void Emit(ValuePtr const& P, unsigned Depth)

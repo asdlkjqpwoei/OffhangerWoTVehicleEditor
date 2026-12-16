@@ -664,8 +664,8 @@ Mesh MeshCodec::ReadVisual(
 
 	struct Vertex
 	{
-			Vector3 Position;
-			Vector2 Uv;
+		Vector3 Position;
+		Vector2 Uv;
 	};
 
 	static std::map<std::string, size_t> const Strides = {{"xyznuv", 24},

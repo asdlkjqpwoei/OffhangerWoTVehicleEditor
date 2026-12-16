@@ -10,19 +10,19 @@ enum class CleanupKind
 
 struct SaveIssue
 {
-		int64_t InventoryId{};
-		std::string VehicleName;
-		std::string Reason;
-		uint32_t TypeCd{};
-		ValuePtr InventoryKey;
-		std::vector<std::string> DataFields;
-		std::vector<int64_t> CrewIds;
+	int64_t InventoryId{};
+	std::string VehicleName;
+	std::string Reason;
+	uint32_t TypeCd{};
+	ValuePtr InventoryKey;
+	std::vector<std::string> DataFields;
+	std::vector<int64_t> CrewIds;
 };
 
 class SaveSession
 {
-		SaveGame Account;
-		uint64_t ChangeRevision{};
+	SaveGame Account;
+	uint64_t ChangeRevision{};
 
 	protected:
 		void Restore(Bytes const& State);

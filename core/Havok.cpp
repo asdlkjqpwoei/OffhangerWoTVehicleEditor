@@ -6,13 +6,13 @@ namespace
 {
 	struct Chunk
 	{
-			size_t Begin{}, End{};
+		size_t Begin{}, End{};
 	};
 
 	struct TagItem
 	{
-			std::string Type;
-			uint32_t Offset{}, Count{};
+		std::string Type;
+		uint32_t Offset{}, Count{};
 	};
 
 	// TAG0 references are item-table indices, not machine pointers. The reader only
@@ -36,11 +36,11 @@ namespace
 
 	class TagReader
 	{
-			Bytes const& Data;
-			std::map<std::string, Chunk> Chunks;
-			std::vector<std::string> Types;
-			std::vector<TagItem> Items;
-			size_t Payload{};
+		Bytes const& Data;
+		std::map<std::string, Chunk> Chunks;
+		std::vector<std::string> Types;
+		std::vector<TagItem> Items;
+		size_t Payload{};
 
 		protected:
 			uint32_t Big32(size_t Position) const

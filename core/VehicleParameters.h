@@ -11,59 +11,59 @@ enum class ParameterTransform
 
 struct ParameterInfo
 {
-		VehicleValue Field;
-		std::string Category, Label, Help;
-		ParameterTransform Transform = ParameterTransform::Raw;
-		std::vector<size_t> Components;
-		bool InvertAngleSign{};
+	VehicleValue Field;
+	std::string Category, Label, Help;
+	ParameterTransform Transform = ParameterTransform::Raw;
+	std::vector<size_t> Components;
+	bool InvertAngleSign{};
 };
 
 struct VehicleCategory
 {
-		std::string Kind;
-		bool HiddenByDefault{};
-		std::string Availability = "unverified", Source;
+	std::string Kind;
+	bool HiddenByDefault{};
+	std::string Availability = "unverified", Source;
 
-		bool MatchesFilter(std::string_view Filter) const
-		{
-			return Filter.empty() ? !HiddenByDefault : Kind == Filter;
-		}
+	bool MatchesFilter(std::string_view Filter) const
+	{
+		return Filter.empty() ? !HiddenByDefault : Kind == Filter;
+	}
 };
 
 struct VehicleFilter
 {
-		std::string Search, Kind;
-		int Nation = -1, Tier = 0, Class = 0, Order = 0;
+	std::string Search, Kind;
+	int Nation = -1, Tier = 0, Class = 0, Order = 0;
 };
 
 struct VehicleListing
 {
-		size_t Index{}, Family{};
-		int Tier{}, Class{};
-		std::string Tags, Search;
-		VehicleCategory Category;
+	size_t Index{}, Family{};
+	int Tier{}, Class{};
+	std::string Tags, Search;
+	VehicleCategory Category;
 };
 
 class ParameterDefinitions
 {
-		class EditorFieldFilter;
+	class EditorFieldFilter;
 
-		YAML::Node Definitions;
+	YAML::Node Definitions;
 
-		struct AvailabilityRecord
-		{
-				std::string Status, Source;
-		};
+	struct AvailabilityRecord
+	{
+		std::string Status, Source;
+	};
 
-		struct TaxonomyRule
-		{
-				std::vector<std::string> Suffixes, Names, Tags, BaseTags, Prefixes;
-		};
+	struct TaxonomyRule
+	{
+		std::vector<std::string> Suffixes, Names, Tags, BaseTags, Prefixes;
+	};
 
-		std::unordered_map<std::string, AvailabilityRecord> Availability;
-		std::unordered_map<std::string, YAML::Node> FieldRules, MechanicRules, ModifierRules;
-		std::unordered_map<std::string, std::vector<YAML::Node>> FieldOverrides;
-		TaxonomyRule RentalRule, OtherRule;
+	std::unordered_map<std::string, AvailabilityRecord> Availability;
+	std::unordered_map<std::string, YAML::Node> FieldRules, MechanicRules, ModifierRules;
+	std::unordered_map<std::string, std::vector<YAML::Node>> FieldOverrides;
+	TaxonomyRule RentalRule, OtherRule;
 
 	public:
 		explicit ParameterDefinitions(FileSystem::path const& Path);
@@ -93,11 +93,11 @@ class ParameterDefinitions
 
 class VehicleListIndex
 {
-		Catalog const* Source{};
-		Vehicle const* Data{};
-		uint64_t Revision = UINT64_MAX;
-		std::vector<VehicleListing> Entries;
-		std::array<std::vector<size_t>, 3> Orders;
+	Catalog const* Source{};
+	Vehicle const* Data{};
+	uint64_t Revision = UINT64_MAX;
+	std::vector<VehicleListing> Entries;
+	std::array<std::vector<size_t>, 3> Orders;
 
 	public:
 		VehicleListing const& At(size_t Index) const;

@@ -10,61 +10,61 @@ using NodeAddress = std::vector<size_t>;
 
 struct NodeName
 {
-		std::string Name;
-		size_t Ordinal{};
+	std::string Name;
+	size_t Ordinal{};
 };
 
 using NamedAddress = std::vector<NodeName>;
 
 struct VehicleDocument
 {
-		std::string Path;
-		DataSection Initial, Loaded, Current;
-		Bytes InitialBytes;
-		uint32_t LoadedCrc{};
+	std::string Path;
+	DataSection Initial, Loaded, Current;
+	Bytes InitialBytes;
+	uint32_t LoadedCrc{};
 };
 
 struct DocumentScope
 {
-		std::string Path, Component, Module;
-		NodeAddress Root;
+	std::string Path, Component, Module;
+	NodeAddress Root;
 };
 
 struct VehicleValue
 {
-		std::string Document, DisplayPath, Value, Component, Module;
-		NodeAddress Address;
-		bool ReadOnly{};
-		std::vector<std::string> SharedVehicles;
+	std::string Document, DisplayPath, Value, Component, Module;
+	NodeAddress Address;
+	bool ReadOnly{};
+	std::vector<std::string> SharedVehicles;
 };
 
 struct AppliedFile
 {
-		bool Existed{};
-		Bytes Before;
-		uint32_t LastCrc{};
-		uint32_t PreviousCrc{};
+	bool Existed{};
+	Bytes Before;
+	uint32_t LastCrc{};
+	uint32_t PreviousCrc{};
 };
 
 // Scalar editing never replaces a vehicle's XML schema or native mechanism.
 // Applied-file preimages remain independent of the in-memory loaded baseline.
 class VehicleWorkspace
 {
-		Catalog const* Catalogue{};
-		DefaultResources const* Defaults{};
-		FileSystem::path CacheFile, OverrideRoot;
-		std::string ResourceSignature;
-		mutable std::optional<uint32_t> CacheCrc;
-		std::map<std::string, VehicleDocument> Documents;
-		std::map<std::string, VehicleDocument> EditPreimages;
-		std::map<std::string, AppliedFile> Applied;
-		std::map<std::string, std::vector<DocumentScope>> Scopes;
-		std::map<std::string, std::set<std::string>> Users;
-		std::map<std::string, std::set<std::string>> Owners;
-		std::unordered_set<std::string> RealParameters;
-		uint64_t ChangeRevision{};
-		bool InBatch{}, ResetInProgress{}, ApplyInProgress{}, LegacyLedger{};
-		GameCacheResult LastCache;
+	Catalog const* Catalogue{};
+	DefaultResources const* Defaults{};
+	FileSystem::path CacheFile, OverrideRoot;
+	std::string ResourceSignature;
+	mutable std::optional<uint32_t> CacheCrc;
+	std::map<std::string, VehicleDocument> Documents;
+	std::map<std::string, VehicleDocument> EditPreimages;
+	std::map<std::string, AppliedFile> Applied;
+	std::map<std::string, std::vector<DocumentScope>> Scopes;
+	std::map<std::string, std::set<std::string>> Users;
+	std::map<std::string, std::set<std::string>> Owners;
+	std::unordered_set<std::string> RealParameters;
+	uint64_t ChangeRevision{};
+	bool InBatch{}, ResetInProgress{}, ApplyInProgress{}, LegacyLedger{};
+	GameCacheResult LastCache;
 
 	protected:
 		void ApplyBatchEdits(Vehicle const& Vehicle, std::vector<VehicleValue> const& Changes);

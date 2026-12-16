@@ -4,45 +4,45 @@
 
 struct Passport
 {
-		uint16_t First{}, Last{}, Icon{};
+	uint16_t First{}, Last{}, Icon{};
 
-		bool operator==(Passport const&) const = default;
+	bool operator==(Passport const&) const = default;
 };
 
 struct CrewInfo
 {
-		int Nation{}, Role{};
-		uint16_t Vehicle{};
-		bool Female{}, Premium{};
-		uint32_t EfficiencyXp{}, FreeXp{};
-		Passport Passport;
-		size_t PassportOffset{};
-		std::vector<uint8_t> Skills;
-		uint8_t LastSkillLevel{}, FreeSkills{};
+	int Nation{}, Role{};
+	uint16_t Vehicle{};
+	bool Female{}, Premium{};
+	uint32_t EfficiencyXp{}, FreeXp{};
+	Passport Passport;
+	size_t PassportOffset{};
+	std::vector<uint8_t> Skills;
+	uint8_t LastSkillLevel{}, FreeSkills{};
 };
 
 struct CrewGroup
 {
-		std::string Nation, Key, Label, Tags;
-		int NationId{};
-		bool Female{}, Premium{}, Special{};
-		std::vector<Passport> Members;
-		std::vector<int> MemberRoles;
-		std::vector<std::string> BoundVehicles;
-		uint16_t RecruitmentVehicle{};
-		std::string Theme, ThemeLabel;
-		std::vector<std::string> MemberNames;
-		std::vector<int> AllowedRoles;
+	std::string Nation, Key, Label, Tags;
+	int NationId{};
+	bool Female{}, Premium{}, Special{};
+	std::vector<Passport> Members;
+	std::vector<int> MemberRoles;
+	std::vector<std::string> BoundVehicles;
+	uint16_t RecruitmentVehicle{};
+	std::string Theme, ThemeLabel;
+	std::vector<std::string> MemberNames;
+	std::vector<int> AllowedRoles;
 };
 
 class CrewCatalog
 {
-		std::unordered_map<uint64_t, size_t> PassportGroups;
-		std::unordered_map<uint32_t, std::vector<size_t>> IconGroups;
-		std::unordered_map<uint32_t, std::string> FirstNames, LastNames;
+	std::unordered_map<uint64_t, size_t> PassportGroups;
+	std::unordered_map<uint32_t, std::vector<size_t>> IconGroups;
+	std::unordered_map<uint32_t, std::string> FirstNames, LastNames;
 
-		std::vector<CrewGroup> Groups;
-		uint8_t BrotherhoodSkill{};
+	std::vector<CrewGroup> Groups;
+	uint8_t BrotherhoodSkill{};
 
 	public:
 		inline uint8_t GetBrotherhoodSkill() const { return BrotherhoodSkill; }
@@ -59,11 +59,11 @@ class CrewCatalog
 
 struct CrewSlot
 {
-		int64_t InventoryId{}, VehicleId{};
-		ValuePtr* Slot{};
-		bool Base64Encoded{};
-		Bytes Descriptor;
-		CrewInfo Info;
+	int64_t InventoryId{}, VehicleId{};
+	ValuePtr* Slot{};
+	bool Base64Encoded{};
+	Bytes Descriptor;
+	CrewInfo Info;
 };
 
 class CrewDescriptor final

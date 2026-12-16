@@ -29,33 +29,33 @@ using winrt::Windows::Foundation::IInspectable;
 
 struct Settings
 {
-		FileSystem::path DataFolder;
-		FileSystem::path GameFolder;
-		FileSystem::path OverrideFolder;
-		FileSystem::path LastSave;
-		FileSystem::path CacheFolder;
-		bool Chinese = true;
-		bool ProfileUi = false;
-		int Theme = 0;
-		uint32_t Accent = 0xff5e9eff;
+	FileSystem::path DataFolder;
+	FileSystem::path GameFolder;
+	FileSystem::path OverrideFolder;
+	FileSystem::path LastSave;
+	FileSystem::path CacheFolder;
+	bool Chinese = true;
+	bool ProfileUi = false;
+	int Theme = 0;
+	uint32_t Accent = 0xff5e9eff;
 
-		void Load();
-		void Save() const;
+	void Load();
+	void Save() const;
 };
 
 class UiPerformance
 {
-		struct Entry
-		{
-				std::string Name, Detail;
-				double Milliseconds{};
-				uint64_t PrivateBytes{};
-		};
+	struct Entry
+	{
+		std::string Name, Detail;
+		double Milliseconds{};
+		uint64_t PrivateBytes{};
+	};
 
-		std::vector<Entry> Entries;
-		std::vector<winrt::weak_ref<Controls::Control>> RetiredControls;
+	std::vector<Entry> Entries;
+	std::vector<winrt::weak_ref<Controls::Control>> RetiredControls;
 
-		bool Enabled{};
+	bool Enabled{};
 
 	public:
 		inline bool IsEnabled() const { return Enabled; }
@@ -64,9 +64,9 @@ class UiPerformance
 
 		class Scope
 		{
-				UiPerformance* Owner{};
-				std::string Name, Detail;
-				std::chrono::steady_clock::time_point Started;
+			UiPerformance* Owner{};
+			std::string Name, Detail;
+			std::chrono::steady_clock::time_point Started;
 
 			public:
 				Scope& operator=(Scope const&) = delete;
@@ -85,14 +85,14 @@ class UiPerformance
 
 struct VehicleFilterControls
 {
-		Controls::TextBox Search{nullptr};
-		Controls::ComboBox Nation{nullptr}, Tier{nullptr}, Class{nullptr}, Kind{nullptr}, Sort{nullptr};
+	Controls::TextBox Search{nullptr};
+	Controls::ComboBox Nation{nullptr}, Tier{nullptr}, Class{nullptr}, Kind{nullptr}, Sort{nullptr};
 
-		static Controls::Grid Build(bool Chinese,
-			VehicleFilterControls& Filters,
-			std::function<void()> Changed,
-			bool Sidebar = false);
-		static VehicleFilter Read(VehicleFilterControls const& Filters);
+	static Controls::Grid Build(bool Chinese,
+		VehicleFilterControls& Filters,
+		std::function<void()> Changed,
+		bool Sidebar = false);
+	static VehicleFilter Read(VehicleFilterControls const& Filters);
 };
 
 class UiFiles final

@@ -7,7 +7,7 @@ namespace
 {
 	class CacheFileLock
 	{
-			HANDLE Handle = INVALID_HANDLE_VALUE;
+		HANDLE Handle = INVALID_HANDLE_VALUE;
 
 		public:
 			explicit CacheFileLock(FileSystem::path Cache, bool Write = true)

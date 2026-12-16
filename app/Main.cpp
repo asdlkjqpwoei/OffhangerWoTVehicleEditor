@@ -14,55 +14,55 @@ namespace
 {
 	struct EditorApp : Xaml::ApplicationT<EditorApp, Xaml::Markup::IXamlMetadataProvider>
 	{
-			std::shared_ptr<EditorWindow> MainWindow;
-			Settings Preferences;
-			Xaml::XamlTypeInfo::XamlControlsXamlMetaDataProvider Metadata;
+		std::shared_ptr<EditorWindow> MainWindow;
+		Settings Preferences;
+		Xaml::XamlTypeInfo::XamlControlsXamlMetaDataProvider Metadata;
 
-			explicit EditorApp(Settings Input) : Preferences(std::move(Input)) {}
+		explicit EditorApp(Settings Input) : Preferences(std::move(Input)) {}
 
-			void OnLaunched(Xaml::LaunchActivatedEventArgs const&)
+		void OnLaunched(Xaml::LaunchActivatedEventArgs const&)
+		{
+			try
 			{
-				try
-				{
-					Resources().MergedDictionaries().Append(Controls::XamlControlsResources());
-					MainWindow = std::make_shared<EditorWindow>(Preferences);
-					MainWindow->Initialize();
-				}
-				catch (winrt::hresult_error const& Error)
-				{
-					std::wstring Message = L"Startup failed (" +
-						std::to_wstring(uint32_t(Error.code().value)) + L"):\n" +
-						std::wstring(Error.message());
-					MessageBoxW(
-						nullptr, Message.c_str(), L"OffHanger WoT Offline Vehicle Editor", MB_ICONERROR);
-					Exit();
-				}
-				catch (std::exception const& Error)
-				{
-					MessageBoxW(nullptr,
-						TextUtils::Wide(Error.what()).c_str(),
-						L"OffHanger WoT Offline Vehicle Editor",
-						MB_ICONERROR);
-					Exit();
-				}
+				Resources().MergedDictionaries().Append(Controls::XamlControlsResources());
+				MainWindow = std::make_shared<EditorWindow>(Preferences);
+				MainWindow->Initialize();
 			}
-
-			// Programmatic WinUI applications must supply the type provider that the
-			// XAML compiler normally generates for an App.xaml project.
-			Xaml::Markup::IXamlType GetXamlType(winrt::Windows::UI::Xaml::Interop::TypeName const& Type)
+			catch (winrt::hresult_error const& Error)
 			{
-				return Metadata.GetXamlType(Type);
+				std::wstring Message = L"Startup failed (" +
+					std::to_wstring(uint32_t(Error.code().value)) + L"):\n" +
+					std::wstring(Error.message());
+				MessageBoxW(
+					nullptr, Message.c_str(), L"OffHanger WoT Offline Vehicle Editor", MB_ICONERROR);
+				Exit();
 			}
-
-			Xaml::Markup::IXamlType GetXamlType(winrt::hstring const& Name)
+			catch (std::exception const& Error)
 			{
-				return Metadata.GetXamlType(Name);
+				MessageBoxW(nullptr,
+					TextUtils::Wide(Error.what()).c_str(),
+					L"OffHanger WoT Offline Vehicle Editor",
+					MB_ICONERROR);
+				Exit();
 			}
+		}
 
-			winrt::com_array<Xaml::Markup::XmlnsDefinition> GetXmlnsDefinitions()
-			{
-				return Metadata.GetXmlnsDefinitions();
-			}
+		// Programmatic WinUI applications must supply the type provider that the
+		// XAML compiler normally generates for an App.xaml project.
+		Xaml::Markup::IXamlType GetXamlType(winrt::Windows::UI::Xaml::Interop::TypeName const& Type)
+		{
+			return Metadata.GetXamlType(Type);
+		}
+
+		Xaml::Markup::IXamlType GetXamlType(winrt::hstring const& Name)
+		{
+			return Metadata.GetXamlType(Name);
+		}
+
+		winrt::com_array<Xaml::Markup::XmlnsDefinition> GetXmlnsDefinitions()
+		{
+			return Metadata.GetXmlnsDefinitions();
+		}
 	};
 
 	void StartEditor(Settings const& Preferences, Xaml::ApplicationInitializationCallbackParams const&)

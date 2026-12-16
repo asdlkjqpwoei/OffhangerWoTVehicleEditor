@@ -3,17 +3,17 @@
 
 struct ZipEntry
 {
-		std::string Name;
-		uint16_t Method{}, Flags{};
-		uint32_t Crc{};
-		uint64_t Size{}, Compressed{}, Offset{};
+	std::string Name;
+	uint16_t Method{}, Flags{};
+	uint32_t Crc{};
+	uint64_t Size{}, Compressed{}, Offset{};
 };
 
 class Archive
 {
-		FileSystem::path SourcePath;
+	FileSystem::path SourcePath;
 
-		std::vector<ZipEntry> Entries;
+	std::vector<ZipEntry> Entries;
 
 	public:
 		inline std::vector<ZipEntry> const& GetEntries() const { return Entries; }

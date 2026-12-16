@@ -6,13 +6,13 @@ class VehicleFactory;
 
 struct OwnedVehicle
 {
-		int64_t InventoryId{};
-		uint32_t TypeCd{};
-		std::string Name, Display;
-		int Tier{};
-		bool Known{};
-		ValuePtr Record;
-		ValuePtr InventoryKey;
+	int64_t InventoryId{};
+	uint32_t TypeCd{};
+	std::string Name, Display;
+	int Tier{};
+	bool Known{};
+	ValuePtr Record;
+	ValuePtr InventoryKey;
 };
 
 class SaveGame

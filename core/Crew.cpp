@@ -927,9 +927,9 @@ size_t CrewAssignments::AssignGroup(SaveGame& Save,
 
 	struct Candidate
 	{
-			CrewGroup const* Group;
-			size_t Member;
-			int Role;
+		CrewGroup const* Group;
+		size_t Member;
+		int Role;
 	};
 
 	// Reserve role-specific portraits across the entire combined theme before

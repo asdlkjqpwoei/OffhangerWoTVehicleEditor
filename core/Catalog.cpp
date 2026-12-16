@@ -873,41 +873,41 @@ void Catalog::SortForDisplay(
 {
 	struct SortKey
 	{
-			size_t Index;
-			Vehicle const* Family;
-			bool Mode;
-			int Tier;
+		size_t Index;
+		Vehicle const* Family;
+		bool Mode;
+		int Tier;
 
-			static bool ComesBefore(
-				std::vector<Vehicle> const& Vehicles, int Order, SortKey const& Left, SortKey const& Right)
+		static bool ComesBefore(
+			std::vector<Vehicle> const& Vehicles, int Order, SortKey const& Left, SortKey const& Right)
+		{
+			Vehicle const& A = Vehicles[Left.Index];
+			Vehicle const& B = Vehicles[Right.Index];
+			Vehicle const& FamilyA = *Left.Family;
+			Vehicle const& FamilyB = *Right.Family;
+
+			if (Order && Left.Tier != Right.Tier)
 			{
-				Vehicle const& A = Vehicles[Left.Index];
-				Vehicle const& B = Vehicles[Right.Index];
-				Vehicle const& FamilyA = *Left.Family;
-				Vehicle const& FamilyB = *Right.Family;
-
-				if (Order && Left.Tier != Right.Tier)
-				{
-					return Order == 1 ? Left.Tier < Right.Tier : Left.Tier > Right.Tier;
-				}
-
-				if (FamilyA.DisplayName != FamilyB.DisplayName)
-				{
-					return FamilyA.DisplayName < FamilyB.DisplayName;
-				}
-
-				if (FamilyA.Name != FamilyB.Name)
-				{
-					return FamilyA.Name < FamilyB.Name;
-				}
-
-				if (Left.Mode != Right.Mode)
-				{
-					return !Left.Mode;
-				}
-
-				return A.Name < B.Name;
+				return Order == 1 ? Left.Tier < Right.Tier : Left.Tier > Right.Tier;
 			}
+
+			if (FamilyA.DisplayName != FamilyB.DisplayName)
+			{
+				return FamilyA.DisplayName < FamilyB.DisplayName;
+			}
+
+			if (FamilyA.Name != FamilyB.Name)
+			{
+				return FamilyA.Name < FamilyB.Name;
+			}
+
+			if (Left.Mode != Right.Mode)
+			{
+				return !Left.Mode;
+			}
+
+			return A.Name < B.Name;
+		}
 	};
 
 	std::vector<SortKey> Keys;

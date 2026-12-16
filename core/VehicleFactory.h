@@ -4,21 +4,21 @@
 
 struct StockVehicle
 {
-		Bytes Descriptor;
-		std::vector<std::string> Roles;
-		std::vector<uint32_t> ModuleCDs;
-		std::vector<std::pair<uint32_t, int>> Ammunition;
-		std::vector<std::pair<uint32_t, uint32_t>> TurretGunCDs;
-		size_t EquipmentSlots = 3, BoosterSlots = 1, DeviceSlots = 3;
-		std::vector<uint32_t> BuiltinEquipment;
+	Bytes Descriptor;
+	std::vector<std::string> Roles;
+	std::vector<uint32_t> ModuleCDs;
+	std::vector<std::pair<uint32_t, int>> Ammunition;
+	std::vector<std::pair<uint32_t, uint32_t>> TurretGunCDs;
+	size_t EquipmentSlots = 3, BoosterSlots = 1, DeviceSlots = 3;
+	std::vector<uint32_t> BuiltinEquipment;
 
-		ValuePtr Record() const;
+	ValuePtr Record() const;
 };
 
 class VehicleFactory
 {
-		Catalog const& SourceCatalog;
-		std::map<std::string, DataSection> Tables;
+	Catalog const& SourceCatalog;
+	std::map<std::string, DataSection> Tables;
 
 	protected:
 		uint32_t AppendStockComponent(Vehicle const& V,

@@ -149,8 +149,8 @@ Grid EditorWindow::BuildSavePage()
 
 	struct CurrencyField
 	{
-			char const* Key;
-			char const* TextKey;
+		char const* Key;
+		char const* TextKey;
 	};
 
 	for (CurrencyField const& Field : {CurrencyField{"credits", "Save.Currency.credits"},

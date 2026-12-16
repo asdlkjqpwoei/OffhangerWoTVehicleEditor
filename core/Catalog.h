@@ -5,14 +5,14 @@
 
 struct Resource
 {
-		std::string Path, Source;
-		FileSystem::path File;
-		std::shared_ptr<Archive> Archive;
-		ZipEntry Entry;
-		int Priority{};
-		std::shared_ptr<Bytes const> MemoryData;
+	std::string Path, Source;
+	FileSystem::path File;
+	std::shared_ptr<Archive> Archive;
+	ZipEntry Entry;
+	int Priority{};
+	std::shared_ptr<Bytes const> MemoryData;
 
-		Bytes Read() const;
+	Bytes Read() const;
 };
 
 class ResourceIndex
@@ -49,17 +49,17 @@ class ResourceIndex
 
 struct Vehicle
 {
-		std::string Name, DisplayName, Nation, Model, Tags, ListPath, DefinitionPath, Source;
-		int NationId = -1, Tier = 0;
-		uint32_t Id{}, TypeCd{};
-		bool Listed = false, Hidden = false, Extension = false, Enabled = true, Conflict = false;
-		Bytes StockDescriptor, StockRecord;
-		int Crew = 0;
-		std::vector<std::string> CrewRoles;
-		std::vector<uint32_t> ModuleCDs;
+	std::string Name, DisplayName, Nation, Model, Tags, ListPath, DefinitionPath, Source;
+	int NationId = -1, Tier = 0;
+	uint32_t Id{}, TypeCd{};
+	bool Listed = false, Hidden = false, Extension = false, Enabled = true, Conflict = false;
+	Bytes StockDescriptor, StockRecord;
+	int Crew = 0;
+	std::vector<std::string> CrewRoles;
+	std::vector<uint32_t> ModuleCDs;
 
-		static int ClassFromTags(std::string const& Tags);
-		static uint32_t DecodeTypeCd(Bytes const& Descriptor);
+	static int ClassFromTags(std::string const& Tags);
+	static uint32_t DecodeTypeCd(Bytes const& Descriptor);
 };
 
 class Catalog

@@ -9,18 +9,18 @@ enum class GameCacheMethod
 
 struct GameCacheResult
 {
-		GameCacheMethod Method = GameCacheMethod::Unchanged;
-		std::string Detail;
+	GameCacheMethod Method = GameCacheMethod::Unchanged;
+	std::string Detail;
 };
 
 // Retain the cache preimage until the enclosing XML transaction is committed.
 // Invalidation touches only data.wgpdc and never starts the game or executes game scripts.
 class GameDataCache
 {
-		FileSystem::path Path;
-		std::optional<Bytes> Before;
-		std::optional<std::string> ExpectedHash;
-		bool Changed{};
+	FileSystem::path Path;
+	std::optional<Bytes> Before;
+	std::optional<std::string> ExpectedHash;
+	bool Changed{};
 
 	protected:
 		void CheckCurrent() const;

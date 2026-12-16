@@ -3,32 +3,32 @@
 
 struct Section
 {
-		std::string Name, Value;
-		std::vector<std::pair<std::string, std::string>> Attributes;
-		std::vector<Section> Children;
-		int ValueType = 1;
-		Bytes Original;
-		bool Edited = false;
+	std::string Name, Value;
+	std::vector<std::pair<std::string, std::string>> Attributes;
+	std::vector<Section> Children;
+	int ValueType = 1;
+	Bytes Original;
+	bool Edited = false;
 
-		Section* Child(std::string const& Name);
-		Section const* Child(std::string const& Name) const;
-		std::string Text(std::string const& Name, std::string Fallback = {}) const;
+	Section* Child(std::string const& Name);
+	Section const* Child(std::string const& Name) const;
+	std::string Text(std::string const& Name, std::string Fallback = {}) const;
 
-		void Set(std::string Text);
+	void Set(std::string Text);
 };
 
 struct Property
 {
-		std::string Path, Value;
-		Section* Node{};
+	std::string Path, Value;
+	Section* Node{};
 };
 
 struct SectionStructure
 {
-		std::string Name;
-		std::vector<SectionStructure> Children;
-		int ValueType = 1;
-		bool RealNumber = false;
+	std::string Name;
+	std::vector<SectionStructure> Children;
+	int ValueType = 1;
+	bool RealNumber = false;
 };
 
 class DataSection

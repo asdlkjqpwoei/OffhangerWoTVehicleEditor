@@ -7,115 +7,115 @@
 
 class EditorWindow : public std::enable_shared_from_this<EditorWindow>
 {
-		struct RecruitmentForm;
+	struct RecruitmentForm;
 
-		Settings Preferences;
-		UiPerformance Performance;
-		Catalog GameCatalog;
-		CrewCatalog CrewNames;
-		SaveSession SaveData;
-		VehicleWorkspace VehicleData;
-		std::shared_ptr<DefaultResources const> NativeDefaults;
-		std::unique_ptr<ParameterDefinitions> ParameterRules;
-		std::atomic_bool CancelWork = false;
-		bool Working{}, ClosePromptOpen{}, AllowClose{}, BuildingVehicle{}, CloseRequested{};
-		std::string BaselineError;
+	Settings Preferences;
+	UiPerformance Performance;
+	Catalog GameCatalog;
+	CrewCatalog CrewNames;
+	SaveSession SaveData;
+	VehicleWorkspace VehicleData;
+	std::shared_ptr<DefaultResources const> NativeDefaults;
+	std::unique_ptr<ParameterDefinitions> ParameterRules;
+	std::atomic_bool CancelWork = false;
+	bool Working{}, ClosePromptOpen{}, AllowClose{}, BuildingVehicle{}, CloseRequested{};
+	std::string BaselineError;
 
-		struct ParameterBinding
-		{
-				ParameterInfo Info;
-				Controls::TextBox Input{nullptr};
-		};
+	struct ParameterBinding
+	{
+		ParameterInfo Info;
+		Controls::TextBox Input{nullptr};
+	};
 
-		std::vector<ParameterBinding> ParameterBindings;
-		uint64_t ParameterGeneration{};
-		Xaml::DispatcherTimer WriteStateTimer{nullptr};
-		Xaml::DispatcherTimer EditTimer{nullptr};
+	std::vector<ParameterBinding> ParameterBindings;
+	uint64_t ParameterGeneration{};
+	Xaml::DispatcherTimer WriteStateTimer{nullptr};
+	Xaml::DispatcherTimer EditTimer{nullptr};
 
-		struct PendingTextEdit
-		{
-				winrt::weak_ref<Controls::TextBox> Input;
-				std::function<bool(Controls::TextBox const&)> Commit;
-				std::chrono::steady_clock::time_point Changed;
-				bool Invalid{};
-		};
+	struct PendingTextEdit
+	{
+		winrt::weak_ref<Controls::TextBox> Input;
+		std::function<bool(Controls::TextBox const&)> Commit;
+		std::chrono::steady_clock::time_point Changed;
+		bool Invalid{};
+	};
 
-		std::map<void*, PendingTextEdit> PendingTextEdits;
-		bool CommittingText{}, RestoringSession{};
-		std::vector<winrt::weak_ref<Controls::Control>> WriteControls;
-		bool WasGameRunning{};
-		std::array<Xaml::UIElement, 3> PageCache{nullptr, nullptr, nullptr};
-		Controls::Grid PageHost{nullptr};
-		int CurrentParameterCategory{}, CurrentSaveTab{};
-		Controls::Pivot SaveTabs{nullptr};
-		std::array<bool, 4> SaveTabDirty{true, true, true, true};
-		int CurrentPage{}, CurrentVehicleTab{};
-		size_t ActiveVehicle = SIZE_MAX;
-		Xaml::Window Window{nullptr};
-		Controls::NavigationView Navigation{nullptr};
-		Controls::Grid Root{nullptr};
-		Controls::TextBox GamePath{nullptr};
-		Controls::TextBlock Status{nullptr};
-		Controls::ProgressRing Busy{nullptr};
-		Controls::ProgressBar WorkProgress{nullptr};
-		Controls::Pivot VehicleTabs{nullptr};
-		Controls::PivotItem ParameterItem{nullptr}, XmlItem{nullptr}, ArmorItem{nullptr};
-		VehicleFilterControls VehicleFilters, GarageFilters, AddFilters;
-		VehicleListIndex VehicleListings;
-		Controls::ListView VehicleList{nullptr};
-		Controls::TextBlock VehicleTitle{nullptr};
-		std::vector<size_t> VehicleRows;
-		std::vector<winrt::hstring> VehicleLabels;
+	std::map<void*, PendingTextEdit> PendingTextEdits;
+	bool CommittingText{}, RestoringSession{};
+	std::vector<winrt::weak_ref<Controls::Control>> WriteControls;
+	bool WasGameRunning{};
+	std::array<Xaml::UIElement, 3> PageCache{nullptr, nullptr, nullptr};
+	Controls::Grid PageHost{nullptr};
+	int CurrentParameterCategory{}, CurrentSaveTab{};
+	Controls::Pivot SaveTabs{nullptr};
+	std::array<bool, 4> SaveTabDirty{true, true, true, true};
+	int CurrentPage{}, CurrentVehicleTab{};
+	size_t ActiveVehicle = SIZE_MAX;
+	Xaml::Window Window{nullptr};
+	Controls::NavigationView Navigation{nullptr};
+	Controls::Grid Root{nullptr};
+	Controls::TextBox GamePath{nullptr};
+	Controls::TextBlock Status{nullptr};
+	Controls::ProgressRing Busy{nullptr};
+	Controls::ProgressBar WorkProgress{nullptr};
+	Controls::Pivot VehicleTabs{nullptr};
+	Controls::PivotItem ParameterItem{nullptr}, XmlItem{nullptr}, ArmorItem{nullptr};
+	VehicleFilterControls VehicleFilters, GarageFilters, AddFilters;
+	VehicleListIndex VehicleListings;
+	Controls::ListView VehicleList{nullptr};
+	Controls::TextBlock VehicleTitle{nullptr};
+	std::vector<size_t> VehicleRows;
+	std::vector<winrt::hstring> VehicleLabels;
 
-		struct XmlPending
-		{
-				std::string Vehicle;
-				VehicleValue Field;
-				std::string Before;
-				NamedAddress Names;
-		};
+	struct XmlPending
+	{
+		std::string Vehicle;
+		VehicleValue Field;
+		std::string Before;
+		NamedAddress Names;
+	};
 
-		std::map<std::string, XmlPending> XmlDrafts;
-		Controls::ComboBox DocumentList{nullptr};
-		std::vector<std::string> VehicleDocuments;
-		std::string ActiveDocument;
-		Controls::TreeView XmlTree{nullptr};
-		std::map<void*, NodeAddress> TreeAddresses;
-		Controls::TextBlock XmlPath{nullptr}, XmlHint{nullptr};
-		Controls::TextBox XmlValue{nullptr};
-		Controls::TreeViewNode SelectedXmlNode{nullptr};
-		NodeAddress SelectedXmlAddress;
-		bool UpdatingXml{};
-		std::shared_ptr<ModelViewport> ModelView;
-		std::shared_ptr<Mesh> ActiveMesh;
-		Controls::ListView ArmorMaterials{nullptr};
-		Controls::TextBlock ArmorInfo{nullptr};
-		Controls::TextBox ArmorThickness{nullptr};
-		uint64_t ArmorGeneration{};
-		std::string LoadedVehicle;
-		std::map<uint32_t, VehicleValue> ArmorFields;
-		bool UpdatingArmor{};
-		Controls::TextBlock SavePath{nullptr};
-		Controls::ListView GarageList{nullptr}, AddList{nullptr}, OwnedCrewList{nullptr},
-			RecruitList{nullptr}, SaveFieldList{nullptr};
-		Controls::TextBox SaveFieldSearch{nullptr}, CrewXp{nullptr};
-		Controls::Pivot BarracksTabs{nullptr};
-		Controls::ComboBox OwnedTheme{nullptr}, OwnedNation{nullptr}, OwnedClass{nullptr}, OwnedRole{nullptr},
-			RecruitTheme{nullptr}, RecruitNation{nullptr}, RecruitRole{nullptr};
-		std::vector<std::string> OwnedThemes, RecruitThemes;
-		std::vector<OwnedCrew> Roster;
-		std::vector<RecruitCandidate> Candidates;
-		std::set<std::string> RecruitedKeys;
-		std::vector<size_t> OwnedCrewRows, RecruitRows;
-		std::vector<OwnedVehicle> GarageInventory;
-		uint64_t InventoryRevision = UINT64_MAX, RosterRevision = UINT64_MAX;
-		bool BuildingBarracks{};
-		Controls::CheckBox AddWithCrew{nullptr};
-		Controls::TextBox XpValue{nullptr}, SaveFieldValue{nullptr};
-		std::map<std::string, Controls::TextBox> CurrencyInputs;
-		std::vector<OwnedVehicle> GarageRows;
-		std::vector<size_t> AddRows;
-		std::vector<SaveProperty> SaveFields;
+	std::map<std::string, XmlPending> XmlDrafts;
+	Controls::ComboBox DocumentList{nullptr};
+	std::vector<std::string> VehicleDocuments;
+	std::string ActiveDocument;
+	Controls::TreeView XmlTree{nullptr};
+	std::map<void*, NodeAddress> TreeAddresses;
+	Controls::TextBlock XmlPath{nullptr}, XmlHint{nullptr};
+	Controls::TextBox XmlValue{nullptr};
+	Controls::TreeViewNode SelectedXmlNode{nullptr};
+	NodeAddress SelectedXmlAddress;
+	bool UpdatingXml{};
+	std::shared_ptr<ModelViewport> ModelView;
+	std::shared_ptr<Mesh> ActiveMesh;
+	Controls::ListView ArmorMaterials{nullptr};
+	Controls::TextBlock ArmorInfo{nullptr};
+	Controls::TextBox ArmorThickness{nullptr};
+	uint64_t ArmorGeneration{};
+	std::string LoadedVehicle;
+	std::map<uint32_t, VehicleValue> ArmorFields;
+	bool UpdatingArmor{};
+	Controls::TextBlock SavePath{nullptr};
+	Controls::ListView GarageList{nullptr}, AddList{nullptr}, OwnedCrewList{nullptr},
+		RecruitList{nullptr}, SaveFieldList{nullptr};
+	Controls::TextBox SaveFieldSearch{nullptr}, CrewXp{nullptr};
+	Controls::Pivot BarracksTabs{nullptr};
+	Controls::ComboBox OwnedTheme{nullptr}, OwnedNation{nullptr}, OwnedClass{nullptr}, OwnedRole{nullptr},
+		RecruitTheme{nullptr}, RecruitNation{nullptr}, RecruitRole{nullptr};
+	std::vector<std::string> OwnedThemes, RecruitThemes;
+	std::vector<OwnedCrew> Roster;
+	std::vector<RecruitCandidate> Candidates;
+	std::set<std::string> RecruitedKeys;
+	std::vector<size_t> OwnedCrewRows, RecruitRows;
+	std::vector<OwnedVehicle> GarageInventory;
+	uint64_t InventoryRevision = UINT64_MAX, RosterRevision = UINT64_MAX;
+	bool BuildingBarracks{};
+	Controls::CheckBox AddWithCrew{nullptr};
+	Controls::TextBox XpValue{nullptr}, SaveFieldValue{nullptr};
+	std::map<std::string, Controls::TextBox> CurrencyInputs;
+	std::vector<OwnedVehicle> GarageRows;
+	std::vector<size_t> AddRows;
+	std::vector<SaveProperty> SaveFields;
 
 	protected:
 		// Window and navigation

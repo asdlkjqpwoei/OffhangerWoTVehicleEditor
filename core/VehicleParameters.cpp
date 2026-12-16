@@ -220,7 +220,7 @@ int VehicleListIndex::DisplayTier(Catalog const& Catalogue, Vehicle const& Vehic
 
 class ParameterDefinitions::EditorFieldFilter
 {
-		std::unordered_map<std::string, YAML::Node> const& FieldRules;
+	std::unordered_map<std::string, YAML::Node> const& FieldRules;
 
 	public:
 		explicit EditorFieldFilter(std::unordered_map<std::string, YAML::Node> const& Rules)

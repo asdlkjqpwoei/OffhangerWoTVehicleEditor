@@ -211,9 +211,9 @@ namespace
 {
 	template <class Node> class PackedReader
 	{
-			Bytes const& Data;
-			std::vector<std::string> Names;
-			size_t Nodes = 0;
+		Bytes const& Data;
+		std::vector<std::string> Names;
+		size_t Nodes = 0;
 
 		protected:
 			Node ReadSection(std::string Name, size_t Pos, size_t End, unsigned Depth)

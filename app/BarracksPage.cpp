@@ -47,13 +47,13 @@ static ComboBoxItem ThemeOption(hstring const& Text)
 
 struct EditorWindow::RecruitmentForm
 {
-		ComboBox Nation{nullptr}, Class{nullptr}, Vehicle{nullptr}, Role{nullptr};
-		ContentDialog Dialog{nullptr};
-		std::vector<int> Nations, Classes, Roles;
-		std::vector<size_t> Vehicles;
-		bool Updating{};
-		RecruitCandidate Candidate;
-		std::vector<size_t> EligibleVehicles;
+	ComboBox Nation{nullptr}, Class{nullptr}, Vehicle{nullptr}, Role{nullptr};
+	ContentDialog Dialog{nullptr};
+	std::vector<int> Nations, Classes, Roles;
+	std::vector<size_t> Vehicles;
+	bool Updating{};
+	RecruitCandidate Candidate;
+	std::vector<size_t> EligibleVehicles;
 };
 
 static bool ExcludeRecruitmentVehicle(

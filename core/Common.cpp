@@ -212,15 +212,15 @@ std::string FileIO::Sha256File(FileSystem::path const& Path)
 
 	struct HashOwner
 	{
-			BCRYPT_HASH_HANDLE Handle{};
+		BCRYPT_HASH_HANDLE Handle{};
 
-			~HashOwner()
+		~HashOwner()
+		{
+			if (Handle)
 			{
-				if (Handle)
-				{
-					BCryptDestroyHash(Handle);
-				}
+				BCryptDestroyHash(Handle);
 			}
+		}
 	} Hash;
 
 	if (BCryptCreateHash(BCRYPT_SHA256_ALG_HANDLE, &Hash.Handle, nullptr, 0, nullptr, 0, 0) < 0)

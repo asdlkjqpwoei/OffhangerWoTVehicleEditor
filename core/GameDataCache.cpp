@@ -7,20 +7,20 @@ namespace
 
 	struct Handle
 	{
-			HANDLE Value{};
+		HANDLE Value{};
 
-			explicit Handle(HANDLE Input) : Value(Input) {}
+		explicit Handle(HANDLE Input) : Value(Input) {}
 
-			Handle(Handle const&) = delete;
-			Handle& operator=(Handle const&) = delete;
+		Handle(Handle const&) = delete;
+		Handle& operator=(Handle const&) = delete;
 
-			~Handle()
+		~Handle()
+		{
+			if (Value && Value != INVALID_HANDLE_VALUE)
 			{
-				if (Value && Value != INVALID_HANDLE_VALUE)
-				{
-					CloseHandle(Value);
-				}
+				CloseHandle(Value);
 			}
+		}
 	};
 } // namespace
 

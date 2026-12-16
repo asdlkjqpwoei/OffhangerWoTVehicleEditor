@@ -25,13 +25,13 @@ namespace
 {
 	struct GpuVertex
 	{
-			Vector3 Position, Normal;
+		Vector3 Position, Normal;
 	};
 
 	struct alignas(16) GpuConstants
 	{
-			XMFLOAT4X4 Matrix;
-			XMFLOAT4 Color;
+		XMFLOAT4X4 Matrix;
+		XMFLOAT4 Color;
 	};
 
 	constexpr char ShaderSource[] = R"(
