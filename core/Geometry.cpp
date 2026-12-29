@@ -12,10 +12,12 @@ static std::string FixedString(Bytes const& Data, size_t Offset, size_t Length)
 	}
 
 	size_t End = Offset;
+
 	while (End < Offset + Length && Data[End])
 	{
 		++End;
 	}
+
 	return std::string(Data.begin() + Offset, Data.begin() + End);
 }
 

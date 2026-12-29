@@ -162,6 +162,51 @@ std::vector<Section const*> VehicleFactory::ComponentTables(Vehicle const& V, st
 	return Result;
 }
 
+DataSection const& VehicleFactory::Document(std::string const& Path)
+{
+	std::string Key = TextUtils::Lower(Path);
+	decltype(Tables)::iterator It = Tables.find(Key);
+
+	if (It != Tables.end())
+	{
+		return It->second;
+	}
+
+	Resource const* R = SourceCatalog.GetResources().Find(Path);
+
+	if (!R)
+	{
+		throw std::runtime_error("Missing definition: " + Path);
+	}
+
+	return Tables.emplace(Key, DataSection::Parse(R->Read())).first->second;
+}
+
+Section VehicleFactory::EffectiveComponent(Vehicle const& V, std::string const& Group, Section const& Local)
+{
+	Section Result;
+	Result.Name = Local.Name;
+	std::vector<Section const*> Sources = ComponentTables(V, Group);
+
+	for (decltype(Sources)::reverse_iterator It = Sources.rbegin(); It != Sources.rend(); ++It)
+	{
+		if (Section const* Node = (*It)->Child(Local.Name))
+		{
+			Result = MergeComponent(std::move(Result), *Node);
+		}
+
+		if (Section const* Shared = (*It)->Child("shared"))
+		{
+			if (Section const* Node = Shared->Child(Local.Name))
+			{
+				Result = MergeComponent(std::move(Result), *Node);
+			}
+		}
+	}
+
+	return MergeComponent(std::move(Result), Local);
+}
+
 StockVehicle VehicleFactory::Stock(Vehicle const& V)
 {
 	if (V.NationId < 0 || V.NationId > 15 || !V.TypeCd || !V.Enabled || V.Conflict)
@@ -255,6 +300,7 @@ StockVehicle VehicleFactory::Stock(Vehicle const& V)
 					int Priority = INT_MAX;
 					std::istringstream Tags(Definition->Text("tags"));
 					std::string Tag;
+
 					while (Tags >> Tag)
 					{
 						if (Tag.starts_with("builtin_priority_"))
@@ -405,51 +451,6 @@ StockVehicle VehicleFactory::Stock(Vehicle const& V)
 	Stock.Descriptor.push_back(0);
 
 	return Stock;
-}
-
-DataSection const& VehicleFactory::Document(std::string const& Path)
-{
-	std::string Key = TextUtils::Lower(Path);
-	decltype(Tables)::iterator It = Tables.find(Key);
-
-	if (It != Tables.end())
-	{
-		return It->second;
-	}
-
-	Resource const* R = SourceCatalog.GetResources().Find(Path);
-
-	if (!R)
-	{
-		throw std::runtime_error("Missing definition: " + Path);
-	}
-
-	return Tables.emplace(Key, DataSection::Parse(R->Read())).first->second;
-}
-
-Section VehicleFactory::EffectiveComponent(Vehicle const& V, std::string const& Group, Section const& Local)
-{
-	Section Result;
-	Result.Name = Local.Name;
-	std::vector<Section const*> Sources = ComponentTables(V, Group);
-
-	for (decltype(Sources)::reverse_iterator It = Sources.rbegin(); It != Sources.rend(); ++It)
-	{
-		if (Section const* Node = (*It)->Child(Local.Name))
-		{
-			Result = MergeComponent(std::move(Result), *Node);
-		}
-
-		if (Section const* Shared = (*It)->Child("shared"))
-		{
-			if (Section const* Node = Shared->Child(Local.Name))
-			{
-				Result = MergeComponent(std::move(Result), *Node);
-			}
-		}
-	}
-
-	return MergeComponent(std::move(Result), Local);
 }
 
 ValuePtr StockVehicle::Record() const

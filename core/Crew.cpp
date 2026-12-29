@@ -556,6 +556,7 @@ void CrewCatalog::Scan(Catalog const& Catalog)
 				std::string RoleText = TextUtils::Trim(Group.Text("roles"));
 				std::istringstream RoleInput(RoleText);
 				std::string RoleName;
+
 				while (RoleInput >> RoleName)
 				{
 					if (int Id = CrewDescriptor::RoleId(RoleName))

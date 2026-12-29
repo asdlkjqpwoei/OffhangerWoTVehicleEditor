@@ -165,6 +165,7 @@ FileSystem::path FileIO::NativePath(FileSystem::path const& Path)
 std::string FileIO::NormalizeResourcePath(std::string Path)
 {
 	std::replace(Path.begin(), Path.end(), '\\', '/');
+
 	while (Path.starts_with("./"))
 	{
 		Path.erase(0, 2);

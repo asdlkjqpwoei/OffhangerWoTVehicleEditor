@@ -28,10 +28,12 @@ ValuePtr Value::Make(ValueKind K)
 ValuePtr Value::MakeList(size_t Count)
 {
 	ValuePtr P = Make(ValueKind::List);
+
 	while (Count--)
 	{
 		P->Items.push_back(Make(ValueKind::None));
 	}
+
 	return P;
 }
 
@@ -153,62 +155,82 @@ std::string Value::Display() const
 {
 	switch (Kind)
 	{
-	case ValueKind::None:
-		return "None";
-	case ValueKind::Boolean:
-		return Integer ? "true" : "false";
-	case ValueKind::Integer:
-		return std::to_string(Integer);
-	case ValueKind::Long:
-		return LongBytes.size() <= 8 ? std::to_string(AsInt())
-									 : "long(base64):" + BinaryData::Base64(LongBytes);
-	case ValueKind::Real:
-	{
-		std::ostringstream Out;
-		Out << std::setprecision(17) << Real;
-		return Out.str();
-	}
-	case ValueKind::Bytes:
-	{
-		bool Printable = Text.size() < 2048 && Text.find_first_of(std::string("\0", 1)) == Text.npos;
-
-		if (Printable)
+		case ValueKind::None:
 		{
-			try
-			{
-				TextUtils::Wide(Text);
-			}
-			catch (...)
-			{
-				Printable = false;
-			}
+			return "None";
 		}
-
-		if (Printable)
+		case ValueKind::Boolean:
 		{
-			for (unsigned char C : Text)
+			return Integer ? "true" : "false";
+		}
+		case ValueKind::Integer:
+		{
+			return std::to_string(Integer);
+		}
+		case ValueKind::Long:
+		{
+			return LongBytes.size() <= 8 ? std::to_string(AsInt())
+										 : "long(base64):" + BinaryData::Base64(LongBytes);
+		}
+		case ValueKind::Real:
+		{
+			std::ostringstream Out;
+			Out << std::setprecision(17) << Real;
+			return Out.str();
+		}
+		case ValueKind::Bytes:
+		{
+			bool Printable = Text.size() < 2048 && Text.find_first_of(std::string("\0", 1)) == Text.npos;
+
+			if (Printable)
 			{
-				if (C < 32 && C != '\t' && C != '\n' && C != '\r')
+				try
+				{
+					TextUtils::Wide(Text);
+				}
+				catch (...)
 				{
 					Printable = false;
 				}
 			}
-		}
 
-		return Printable ? Text : "binary(" + std::to_string(Text.size()) + " bytes)";
-	}
-	case ValueKind::Unicode:
-		return Text;
-	case ValueKind::Dictionary:
-		return "dict[" + std::to_string(Pairs.size()) + "]";
-	case ValueKind::List:
-		return "list[" + std::to_string(Items.size()) + "]";
-	case ValueKind::Tuple:
-		return "tuple[" + std::to_string(Items.size()) + "]";
-	case ValueKind::Global:
-		return Text;
-	default:
-		return "object (preserved)";
+			if (Printable)
+			{
+				for (unsigned char C : Text)
+				{
+					if (C < 32 && C != '\t' && C != '\n' && C != '\r')
+					{
+						Printable = false;
+					}
+				}
+			}
+
+			return Printable ? Text : "binary(" + std::to_string(Text.size()) + " bytes)";
+		}
+		case ValueKind::Unicode:
+		{
+			return Text;
+		}
+		case ValueKind::Dictionary:
+		{
+			return "dict[" + std::to_string(Pairs.size()) + "]";
+		}
+		case ValueKind::List:
+		{
+			return "list[" + std::to_string(Items.size()) + "]";
+		}
+		case ValueKind::Tuple:
+		{
+			return "tuple[" + std::to_string(Items.size()) + "]";
+		}
+		case ValueKind::Global:
+		{
+			return Text;
+		}
+		default:
+		{
+			return "object (preserved)";
+		}
 	}
 }
 
@@ -305,6 +327,7 @@ namespace
 			std::string Line()
 			{
 				size_t Start = Pos;
+
 				while (Pos < Data.size() && Data[Pos] != '\n')
 				{
 					++Pos;
@@ -372,9 +395,22 @@ namespace
 				}
 			}
 
+			void LoadMemo(uint32_t Id)
+			{
+				decltype(Memo)::iterator It = Memo.find(Id);
+
+				if (It == Memo.end())
+				{
+					throw std::runtime_error("Unknown pickle memo reference");
+				}
+
+				Push(It->second);
+			}
+
 			size_t Mark()
 			{
 				unsigned long long I = Stack.size();
+
 				while (I && Stack[I - 1])
 				{
 					--I;
@@ -410,12 +446,68 @@ namespace
 				Stack.push_back(std::move(P));
 			}
 
+			void PushBoolean(bool Flag)
+			{
+				ValuePtr P = Value::Make(ValueKind::Boolean);
+				P->Integer = Flag;
+				Push(P);
+			}
+
+			void PushLong(size_t N)
+			{
+				ValuePtr P = Value::Make(ValueKind::Long);
+				std::string S = Raw(N);
+				P->LongBytes.assign(S.begin(), S.end());
+				Push(P);
+			}
+
+			void PushObject(ValueKind Kind)
+			{
+				ValuePtr Args = Pop(), Callable = Pop();
+				ValuePtr P = Value::Make(Kind);
+				P->Items = {Callable, Args};
+				Push(P);
+			}
+
+			void PushText(ValueKind Kind, size_t N)
+			{
+				ValuePtr P = Value::Make(Kind);
+				P->Text = Raw(N);
+
+				if (Kind == ValueKind::Unicode)
+				{
+					TextUtils::Wide(P->Text);
+				}
+
+				Push(P);
+			}
+
+			void PushTuple(size_t N)
+			{
+				if (Stack.size() < N)
+				{
+					throw std::runtime_error("Invalid tuple");
+				}
+
+				Sequence(ValueKind::Tuple, Stack.size() - N, false);
+			}
+
 			void Sequence(ValueKind Kind, size_t Start, bool HasMark)
 			{
 				ValuePtr P = Value::Make(Kind);
 				P->Items.assign(Stack.begin() + Start + (HasMark ? 1 : 0), Stack.end());
 				Stack.resize(Start);
 				Push(P);
+			}
+
+			void StoreMemo(uint32_t Id)
+			{
+				if (Stack.empty() || !Stack.back())
+				{
+					throw std::runtime_error("Invalid memo value");
+				}
+
+				Memo[Id] = Stack.back();
 			}
 
 		public:
@@ -432,270 +524,294 @@ namespace
 
 					switch (Op)
 					{
-					case 128:
-						if (Byte() > 2)
+						case 128:
 						{
-							throw std::runtime_error("Unsupported pickle protocol");
-						}
-
-						break;
-					case '.':
-					{
-						ValuePtr P = Pop();
-
-						if (!Stack.empty() || Pos != Data.size())
-						{
-							throw std::runtime_error("Trailing pickle data");
-						}
-
-						return P;
-					}
-					case '(':
-						Stack.push_back({});
-						break;
-					case 'N':
-						Push(Value::Make(ValueKind::None));
-						break;
-					case 136:
-					case 137:
-					{
-						ValuePtr P = Value::Make(ValueKind::Boolean);
-						P->Integer = Op == 136;
-						Push(P);
-						break;
-					}
-					case 'K':
-						Push(Value::Number(Byte()));
-						break;
-					case 'M':
-					{
-						uint16_t N = BinaryData::U16(Data, Pos);
-						Pos += 2;
-						Push(Value::Number(N));
-						break;
-					}
-					case 'J':
-						Push(Value::Number(int32_t(Word())));
-						break;
-					case 138:
-					case 139:
-					{
-						size_t N = Op == 138 ? Byte() : Word();
-						ValuePtr P = Value::Make(ValueKind::Long);
-						std::string S = Raw(N);
-						P->LongBytes.assign(S.begin(), S.end());
-						Push(P);
-						break;
-					}
-					case 'G':
-					{
-						uint64_t Bits = 0;
-
-						for (int I = 0; I < 8; ++I)
-						{
-							Bits = (Bits << 8) | Byte();
-						}
-
-						ValuePtr P = Value::Make(ValueKind::Real);
-						std::memcpy(&P->Real, &Bits, 8);
-						Push(P);
-						break;
-					}
-					case 'T':
-					case 'U':
-					case 'X':
-					{
-						size_t N = Op == 'U' ? Byte() : Word();
-						ValuePtr P = Value::Make(Op == 'X' ? ValueKind::Unicode : ValueKind::Bytes);
-						P->Text = Raw(N);
-
-						if (Op == 'X')
-						{
-							TextUtils::Wide(P->Text);
-						}
-
-						Push(P);
-						break;
-					}
-					case ']':
-						Push(Value::MakeList());
-						break;
-					case ')':
-						Push(Value::Make(ValueKind::Tuple));
-						break;
-					case '}':
-						Push(Value::Make(ValueKind::Dictionary));
-						break;
-					case 'l':
-						Sequence(ValueKind::List, Mark(), true);
-						break;
-					case 't':
-						Sequence(ValueKind::Tuple, Mark(), true);
-						break;
-					case 133:
-					case 134:
-					case 135:
-					{
-						size_t N = Op - 132;
-
-						if (Stack.size() < N)
-						{
-							throw std::runtime_error("Invalid tuple");
-						}
-
-						Sequence(ValueKind::Tuple, Stack.size() - N, false);
-						break;
-					}
-					case 'd':
-					{
-						size_t M = Mark();
-						ValuePtr P = Value::Make(ValueKind::Dictionary);
-						DictionaryItems(P, M + 1);
-						Stack.resize(M);
-						Push(P);
-						break;
-					}
-					case 'a':
-					{
-						ValuePtr V = Pop();
-
-						if (Stack.empty() || !Stack.back() || Stack.back()->Kind != ValueKind::List)
-						{
-							throw std::runtime_error("Expected pickle list");
-						}
-
-						Stack.back()->Items.push_back(V);
-						break;
-					}
-					case 'e':
-					{
-						size_t M = Mark();
-
-						if (!M || !Stack[M - 1] || Stack[M - 1]->Kind != ValueKind::List)
-						{
-							throw std::runtime_error("Expected pickle list");
-						}
-
-						std::shared_ptr<Value> P = Stack[M - 1];
-						P->Items.insert(P->Items.end(), Stack.begin() + M + 1, Stack.end());
-						Stack.resize(M);
-						break;
-					}
-					case 's':
-					{
-						ValuePtr V = Pop(), K = Pop();
-
-						if (Stack.empty() || !Stack.back() || Stack.back()->Kind != ValueKind::Dictionary)
-						{
-							throw std::runtime_error("Expected pickle dictionary");
-						}
-
-						std::shared_ptr<Value> P = Stack.back();
-						bool Replaced = false;
-
-						for (std::pair<std::shared_ptr<Value>, std::shared_ptr<Value>>& Pair : P->Pairs)
-						{
-							if (Pickle::Equal(Pair.first, K))
+							if (Byte() > 2)
 							{
-								Pair.second = V;
-								Replaced = true;
-								break;
+								throw std::runtime_error("Unsupported pickle protocol");
 							}
-						}
 
-						if (!Replaced)
+							break;
+						}
+						case '.':
 						{
-							P->Pairs.emplace_back(K, V);
+							ValuePtr P = Pop();
+
+							if (!Stack.empty() || Pos != Data.size())
+							{
+								throw std::runtime_error("Trailing pickle data");
+							}
+
+							return P;
 						}
-
-						break;
-					}
-					case 'u':
-					{
-						size_t M = Mark();
-
-						if (!M || !Stack[M - 1])
+						case '(':
 						{
-							throw std::runtime_error("Expected dictionary before MARK");
+							Stack.push_back({});
+							break;
 						}
-
-						DictionaryItems(Stack[M - 1], M + 1);
-						Stack.resize(M);
-						break;
-					}
-					case 'q':
-					case 'r':
-					{
-						uint32_t Id = Op == 'q' ? Byte() : Word();
-
-						if (Stack.empty() || !Stack.back())
+						case 'N':
 						{
-							throw std::runtime_error("Invalid memo value");
+							Push(Value::Make(ValueKind::None));
+							break;
 						}
-
-						Memo[Id] = Stack.back();
-						break;
-					}
-					case 'h':
-					case 'j':
-					{
-						uint32_t Id = Op == 'h' ? Byte() : Word();
-						decltype(Memo)::iterator It = Memo.find(Id);
-
-						if (It == Memo.end())
+						case 136:
 						{
-							throw std::runtime_error("Unknown pickle memo reference");
+							PushBoolean(true);
+							break;
 						}
-
-						Push(It->second);
-						break;
-					}
-					case 'c':
-					{
-						ValuePtr P = Value::Make(ValueKind::Global);
-						std::string Module = Line();
-						P->Text = Module + '\n' + Line();
-						Push(P);
-						break;
-					}
-					case 'R':
-					case 129:
-					{
-						ValuePtr Args = Pop(), Callable = Pop();
-						ValuePtr P = Value::Make(Op == 'R' ? ValueKind::Reduce : ValueKind::NewObject);
-						P->Items = {Callable, Args};
-						Push(P);
-						break;
-					}
-					case 'b':
-					{
-						ValuePtr State = Pop();
-
-						if (Stack.empty() || !Stack.back())
+						case 137:
 						{
-							throw std::runtime_error("Missing pickle object for BUILD");
+							PushBoolean(false);
+							break;
 						}
-
-						Stack.back()->State = State;
-						break;
-					}
-					case '0':
-						Pop();
-						break;
-					case '1':
-						Stack.resize(Mark());
-						break;
-					case '2':
-						if (Stack.empty() || !Stack.back())
+						case 'K':
 						{
-							throw std::runtime_error("Invalid DUP");
+							Push(Value::Number(Byte()));
+							break;
 						}
+						case 'M':
+						{
+							uint16_t N = BinaryData::U16(Data, Pos);
+							Pos += 2;
+							Push(Value::Number(N));
+							break;
+						}
+						case 'J':
+						{
+							Push(Value::Number(int32_t(Word())));
+							break;
+						}
+						case 138:
+						{
+							PushLong(Byte());
+							break;
+						}
+						case 139:
+						{
+							PushLong(Word());
+							break;
+						}
+						case 'G':
+						{
+							uint64_t Bits = 0;
 
-						Push(Stack.back());
-						break;
-					default:
-						throw std::runtime_error("Unsupported pickle opcode " + std::to_string(Op) + " at " +
-							std::to_string(Pos - 1));
+							for (int I = 0; I < 8; ++I)
+							{
+								Bits = (Bits << 8) | Byte();
+							}
+
+							ValuePtr P = Value::Make(ValueKind::Real);
+							std::memcpy(&P->Real, &Bits, 8);
+							Push(P);
+							break;
+						}
+						case 'T':
+						{
+							PushText(ValueKind::Bytes, Word());
+							break;
+						}
+						case 'U':
+						{
+							PushText(ValueKind::Bytes, Byte());
+							break;
+						}
+						case 'X':
+						{
+							PushText(ValueKind::Unicode, Word());
+							break;
+						}
+						case ']':
+						{
+							Push(Value::MakeList());
+							break;
+						}
+						case ')':
+						{
+							Push(Value::Make(ValueKind::Tuple));
+							break;
+						}
+						case '}':
+						{
+							Push(Value::Make(ValueKind::Dictionary));
+							break;
+						}
+						case 'l':
+						{
+							Sequence(ValueKind::List, Mark(), true);
+							break;
+						}
+						case 't':
+						{
+							Sequence(ValueKind::Tuple, Mark(), true);
+							break;
+						}
+						case 133:
+						{
+							PushTuple(1);
+							break;
+						}
+						case 134:
+						{
+							PushTuple(2);
+							break;
+						}
+						case 135:
+						{
+							PushTuple(3);
+							break;
+						}
+						case 'd':
+						{
+							size_t M = Mark();
+							ValuePtr P = Value::Make(ValueKind::Dictionary);
+							DictionaryItems(P, M + 1);
+							Stack.resize(M);
+							Push(P);
+							break;
+						}
+						case 'a':
+						{
+							ValuePtr V = Pop();
+
+							if (Stack.empty() || !Stack.back() || Stack.back()->Kind != ValueKind::List)
+							{
+								throw std::runtime_error("Expected pickle list");
+							}
+
+							Stack.back()->Items.push_back(V);
+							break;
+						}
+						case 'e':
+						{
+							size_t M = Mark();
+
+							if (!M || !Stack[M - 1] || Stack[M - 1]->Kind != ValueKind::List)
+							{
+								throw std::runtime_error("Expected pickle list");
+							}
+
+							std::shared_ptr<Value> P = Stack[M - 1];
+							P->Items.insert(P->Items.end(), Stack.begin() + M + 1, Stack.end());
+							Stack.resize(M);
+							break;
+						}
+						case 's':
+						{
+							ValuePtr V = Pop(), K = Pop();
+
+							if (Stack.empty() || !Stack.back() || Stack.back()->Kind != ValueKind::Dictionary)
+							{
+								throw std::runtime_error("Expected pickle dictionary");
+							}
+
+							std::shared_ptr<Value> P = Stack.back();
+							bool Replaced = false;
+
+							for (std::pair<std::shared_ptr<Value>, std::shared_ptr<Value>>& Pair : P->Pairs)
+							{
+								if (Pickle::Equal(Pair.first, K))
+								{
+									Pair.second = V;
+									Replaced = true;
+									break;
+								}
+							}
+
+							if (!Replaced)
+							{
+								P->Pairs.emplace_back(K, V);
+							}
+
+							break;
+						}
+						case 'u':
+						{
+							size_t M = Mark();
+
+							if (!M || !Stack[M - 1])
+							{
+								throw std::runtime_error("Expected dictionary before MARK");
+							}
+
+							DictionaryItems(Stack[M - 1], M + 1);
+							Stack.resize(M);
+							break;
+						}
+						case 'q':
+						{
+							StoreMemo(Byte());
+							break;
+						}
+						case 'r':
+						{
+							StoreMemo(Word());
+							break;
+						}
+						case 'h':
+						{
+							LoadMemo(Byte());
+							break;
+						}
+						case 'j':
+						{
+							LoadMemo(Word());
+							break;
+						}
+						case 'c':
+						{
+							ValuePtr P = Value::Make(ValueKind::Global);
+							std::string Module = Line();
+							P->Text = Module + '\n' + Line();
+							Push(P);
+							break;
+						}
+						case 'R':
+						{
+							PushObject(ValueKind::Reduce);
+							break;
+						}
+						case 129:
+						{
+							PushObject(ValueKind::NewObject);
+							break;
+						}
+						case 'b':
+						{
+							ValuePtr State = Pop();
+
+							if (Stack.empty() || !Stack.back())
+							{
+								throw std::runtime_error("Missing pickle object for BUILD");
+							}
+
+							Stack.back()->State = State;
+							break;
+						}
+						case '0':
+						{
+							Pop();
+							break;
+						}
+						case '1':
+						{
+							Stack.resize(Mark());
+							break;
+						}
+						case '2':
+						{
+							if (Stack.empty() || !Stack.back())
+							{
+								throw std::runtime_error("Invalid DUP");
+							}
+
+							Push(Stack.back());
+							break;
+						}
+						default:
+						{
+							throw std::runtime_error("Unsupported pickle opcode " + std::to_string(Op) +
+								" at " + std::to_string(Pos - 1));
+						}
 					}
 				}
 
@@ -741,91 +857,104 @@ namespace
 
 				switch (P->Kind)
 				{
-				case ValueKind::None:
-					Out.push_back('N');
-					break;
-				case ValueKind::Boolean:
-					Out.push_back(P->Integer ? 136 : 137);
-					break;
-				case ValueKind::Integer:
-				{
-					int64_t V = P->Integer;
+					case ValueKind::None:
+					{
+						Out.push_back('N');
+						break;
+					}
+					case ValueKind::Boolean:
+					{
+						Out.push_back(P->Integer ? 136 : 137);
+						break;
+					}
+					case ValueKind::Integer:
+					{
+						int64_t V = P->Integer;
 
-					if (V >= 0 && V <= 255)
-					{
-						Out.push_back('K');
-						Out.push_back(uint8_t(V));
-					}
-					else if (V >= 0 && V <= 65535)
-					{
-						Out.push_back('M');
-						BinaryData::Put16(Out, uint16_t(V));
-					}
-					else if (V >= INT32_MIN && V <= INT32_MAX)
-					{
-						Out.push_back('J');
-						BinaryData::Put32(Out, uint32_t(V));
-					}
-					else
-					{
-						Out.push_back(138);
-						Out.push_back(8);
-						BinaryData::Put64(Out, uint64_t(V));
-					}
+						if (V >= 0 && V <= 255)
+						{
+							Out.push_back('K');
+							Out.push_back(uint8_t(V));
+						}
+						else if (V >= 0 && V <= 65535)
+						{
+							Out.push_back('M');
+							BinaryData::Put16(Out, uint16_t(V));
+						}
+						else if (V >= INT32_MIN && V <= INT32_MAX)
+						{
+							Out.push_back('J');
+							BinaryData::Put32(Out, uint32_t(V));
+						}
+						else
+						{
+							Out.push_back(138);
+							Out.push_back(8);
+							BinaryData::Put64(Out, uint64_t(V));
+						}
 
-					break;
-				}
-				case ValueKind::Long:
-				{
-					if (P->LongBytes.size() < 256)
-					{
-						Out.push_back(138);
-						Out.push_back(uint8_t(P->LongBytes.size()));
+						break;
 					}
-					else
+					case ValueKind::Long:
 					{
-						Out.push_back(139);
-						BinaryData::Put32(Out, uint32_t(P->LongBytes.size()));
-					}
+						if (P->LongBytes.size() < 256)
+						{
+							Out.push_back(138);
+							Out.push_back(uint8_t(P->LongBytes.size()));
+						}
+						else
+						{
+							Out.push_back(139);
+							BinaryData::Put32(Out, uint32_t(P->LongBytes.size()));
+						}
 
-					BinaryData::Append(Out, P->LongBytes);
-					break;
-				}
-				case ValueKind::Real:
-				{
-					Out.push_back('G');
-					uint64_t V;
-					std::memcpy(&V, &P->Real, 8);
-
-					for (int I = 7; I >= 0; --I)
-					{
-						Out.push_back(uint8_t(V >> (8 * I)));
+						BinaryData::Append(Out, P->LongBytes);
+						break;
 					}
-
-					break;
-				}
-				case ValueKind::Bytes:
-				case ValueKind::Unicode:
-				{
-					if (P->Kind == ValueKind::Bytes && P->Text.size() < 256)
+					case ValueKind::Real:
 					{
-						Out.push_back('U');
-						Out.push_back(uint8_t(P->Text.size()));
-					}
-					else
-					{
-						Out.push_back(P->Kind == ValueKind::Bytes ? 'T' : 'X');
-						BinaryData::Put32(Out, uint32_t(P->Text.size()));
-					}
+						Out.push_back('G');
+						uint64_t V;
+						std::memcpy(&V, &P->Real, 8);
 
-					BinaryData::Append(Out, P->Text);
-					break;
-				}
-				case ValueKind::List:
-					Out.push_back(']');
-					Memoize(P);
-					Saved = true;
-					if (!P->Items.empty())
+						for (int I = 7; I >= 0; --I)
+						{
+							Out.push_back(uint8_t(V >> (8 * I)));
+						}
+
+						break;
+					}
+					case ValueKind::Bytes:
+					{
+						EmitText(P);
+						break;
+					}
+					case ValueKind::Unicode:
+					{
+						EmitText(P);
+						break;
+					}
+					case ValueKind::List:
+					{
+						Out.push_back(']');
+						Memoize(P);
+						Saved = true;
+
+						if (!P->Items.empty())
+						{
+							Out.push_back('(');
+
+							for (const std::shared_ptr<Value>& C : P->Items)
+							{
+								Emit(C, Depth + 1);
+							}
+
+							Out.push_back('e');
+						}
+
+						break;
+					}
+					case ValueKind::Tuple:
 					{
 						Out.push_back('(');
 
@@ -834,56 +963,50 @@ namespace
 							Emit(C, Depth + 1);
 						}
 
-						Out.push_back('e');
+						Out.push_back('t');
+						break;
 					}
-
-					break;
-				case ValueKind::Tuple:
-					Out.push_back('(');
-					for (const std::shared_ptr<Value>& C : P->Items)
+					case ValueKind::Dictionary:
 					{
-						Emit(C, Depth + 1);
-					}
+						Out.push_back('}');
+						Memoize(P);
+						Saved = true;
 
-					Out.push_back('t');
-					break;
-				case ValueKind::Dictionary:
-					Out.push_back('}');
-					Memoize(P);
-					Saved = true;
-					if (!P->Pairs.empty())
-					{
-						Out.push_back('(');
-
-						for (const std::pair<ValuePtr, ValuePtr>& Pair : P->Pairs)
+						if (!P->Pairs.empty())
 						{
-							const ValuePtr& EntryKey = Pair.first;
-							const ValuePtr& EntryValue = Pair.second;
+							Out.push_back('(');
 
-							Emit(EntryKey, Depth + 1);
-							Emit(EntryValue, Depth + 1);
+							for (const std::pair<ValuePtr, ValuePtr>& Pair : P->Pairs)
+							{
+								const ValuePtr& EntryKey = Pair.first;
+								const ValuePtr& EntryValue = Pair.second;
+
+								Emit(EntryKey, Depth + 1);
+								Emit(EntryValue, Depth + 1);
+							}
+
+							Out.push_back('u');
 						}
 
-						Out.push_back('u');
+						break;
 					}
-
-					break;
-				case ValueKind::Global:
-					Out.push_back('c');
-					BinaryData::Append(Out, P->Text);
-					Out.push_back('\n');
-					break;
-				case ValueKind::Reduce:
-				case ValueKind::NewObject:
-					if (P->Items.size() != 2)
+					case ValueKind::Global:
 					{
-						throw std::runtime_error("Invalid reduced object");
+						Out.push_back('c');
+						BinaryData::Append(Out, P->Text);
+						Out.push_back('\n');
+						break;
 					}
-
-					Emit(P->Items[0], Depth + 1);
-					Emit(P->Items[1], Depth + 1);
-					Out.push_back(P->Kind == ValueKind::Reduce ? 'R' : 129);
-					break;
+					case ValueKind::Reduce:
+					{
+						EmitObject(P, Depth);
+						break;
+					}
+					case ValueKind::NewObject:
+					{
+						EmitObject(P, Depth);
+						break;
+					}
 				}
 
 				if (!Saved)
@@ -901,6 +1024,34 @@ namespace
 				{
 					throw std::runtime_error("Serialized save exceeds limit");
 				}
+			}
+
+			void EmitObject(ValuePtr const& P, unsigned Depth)
+			{
+				if (P->Items.size() != 2)
+				{
+					throw std::runtime_error("Invalid reduced object");
+				}
+
+				Emit(P->Items[0], Depth + 1);
+				Emit(P->Items[1], Depth + 1);
+				Out.push_back(P->Kind == ValueKind::Reduce ? 'R' : 129);
+			}
+
+			void EmitText(ValuePtr const& P)
+			{
+				if (P->Kind == ValueKind::Bytes && P->Text.size() < 256)
+				{
+					Out.push_back('U');
+					Out.push_back(uint8_t(P->Text.size()));
+				}
+				else
+				{
+					Out.push_back(P->Kind == ValueKind::Bytes ? 'T' : 'X');
+					BinaryData::Put32(Out, uint32_t(P->Text.size()));
+				}
+
+				BinaryData::Append(Out, P->Text);
 			}
 
 			void Memoize(ValuePtr const& P)

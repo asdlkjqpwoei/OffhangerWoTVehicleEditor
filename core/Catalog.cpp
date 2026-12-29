@@ -99,10 +99,12 @@ static std::vector<std::string> Split(std::string const& S, char Delim)
 	std::vector<std::string> V;
 	std::istringstream In(S);
 	std::string Part;
+
 	while (std::getline(In, Part, Delim))
 	{
 		V.push_back(Part);
 	}
+
 	return V;
 }
 
@@ -395,10 +397,12 @@ void ResourceIndex::Scan(FileSystem::path const& Game, std::function<void(std::s
 void ResourceIndex::Add(Resource R)
 {
 	std::replace(R.Path.begin(), R.Path.end(), '\\', '/');
+
 	while (R.Path.starts_with("./"))
 	{
 		R.Path.erase(0, 2);
 	}
+
 	std::string Key = Normalize(R.Path);
 	decltype(Files)::iterator It = Files.find(Key);
 
@@ -693,68 +697,6 @@ void Catalog::Scan(FileSystem::path const& Game, std::function<void(std::string 
 {
 	Resources.Scan(Game, Progress);
 	Rebuild(Progress);
-}
-
-void Catalog::LoadTranslations()
-{
-	Translations.clear();
-
-	for (Resource const* R : Resources.Suffix(".mo"))
-	{
-		try
-		{
-			Bytes D = R->Read();
-
-			if (D.size() < 28)
-			{
-				continue;
-			}
-
-			bool Swap = BinaryData::U32(D, 0) == 0xde120495u;
-
-			if (ReadTranslationWord(D, Swap, 0) != 0x950412deu)
-			{
-				continue;
-			}
-
-			uint32_t Count = ReadTranslationWord(D, Swap, 8), Org = ReadTranslationWord(D, Swap, 12),
-					 Tr = ReadTranslationWord(D, Swap, 16);
-
-			if (Count > 200000 || uint64_t(Org) + Count * 8ull > D.size() ||
-				uint64_t(Tr) + Count * 8ull > D.size())
-			{
-				throw std::runtime_error("Invalid MO table");
-			}
-
-			std::string Stem = FileIO::PathUtf8(FileSystem::path(TextUtils::Wide(R->Path)).stem());
-			std::map<std::string, std::string>& Table = Translations[Stem];
-
-			for (uint32_t I = 0; I < Count; ++I)
-			{
-				uint32_t A = ReadTranslationWord(D, Swap, Org + I * 8),
-						 B = ReadTranslationWord(D, Swap, Org + I * 8 + 4),
-						 C = ReadTranslationWord(D, Swap, Tr + I * 8),
-						 E = ReadTranslationWord(D, Swap, Tr + I * 8 + 4);
-
-				if (uint64_t(B) + A > D.size() || uint64_t(E) + C > D.size())
-				{
-					throw std::runtime_error("Invalid MO string");
-				}
-
-				std::string Key(reinterpret_cast<char const*>(D.data() + B), A),
-					Text(reinterpret_cast<char const*>(D.data() + E), C);
-
-				if (!Text.empty())
-				{
-					Table[Key] = Text.substr(0, Text.find('\0'));
-				}
-			}
-		}
-		catch (std::exception const& E)
-		{
-			Diagnostics.push_back(R->Path + ": " + E.what());
-		}
-	}
 }
 
 Vehicle const* Catalog::ByCd(uint32_t Cd) const
@@ -1138,6 +1080,68 @@ uint16_t Catalog::StockComponentId(Vehicle const& V, Section const& Local, std::
 	}
 
 	return uint16_t(Value);
+}
+
+void Catalog::LoadTranslations()
+{
+	Translations.clear();
+
+	for (Resource const* R : Resources.Suffix(".mo"))
+	{
+		try
+		{
+			Bytes D = R->Read();
+
+			if (D.size() < 28)
+			{
+				continue;
+			}
+
+			bool Swap = BinaryData::U32(D, 0) == 0xde120495u;
+
+			if (ReadTranslationWord(D, Swap, 0) != 0x950412deu)
+			{
+				continue;
+			}
+
+			uint32_t Count = ReadTranslationWord(D, Swap, 8), Org = ReadTranslationWord(D, Swap, 12),
+					 Tr = ReadTranslationWord(D, Swap, 16);
+
+			if (Count > 200000 || uint64_t(Org) + Count * 8ull > D.size() ||
+				uint64_t(Tr) + Count * 8ull > D.size())
+			{
+				throw std::runtime_error("Invalid MO table");
+			}
+
+			std::string Stem = FileIO::PathUtf8(FileSystem::path(TextUtils::Wide(R->Path)).stem());
+			std::map<std::string, std::string>& Table = Translations[Stem];
+
+			for (uint32_t I = 0; I < Count; ++I)
+			{
+				uint32_t A = ReadTranslationWord(D, Swap, Org + I * 8),
+						 B = ReadTranslationWord(D, Swap, Org + I * 8 + 4),
+						 C = ReadTranslationWord(D, Swap, Tr + I * 8),
+						 E = ReadTranslationWord(D, Swap, Tr + I * 8 + 4);
+
+				if (uint64_t(B) + A > D.size() || uint64_t(E) + C > D.size())
+				{
+					throw std::runtime_error("Invalid MO string");
+				}
+
+				std::string Key(reinterpret_cast<char const*>(D.data() + B), A),
+					Text(reinterpret_cast<char const*>(D.data() + E), C);
+
+				if (!Text.empty())
+				{
+					Table[Key] = Text.substr(0, Text.find('\0'));
+				}
+			}
+		}
+		catch (std::exception const& E)
+		{
+			Diagnostics.push_back(R->Path + ": " + E.what());
+		}
+	}
 }
 
 uint32_t Vehicle::DecodeTypeCd(Bytes const& D)

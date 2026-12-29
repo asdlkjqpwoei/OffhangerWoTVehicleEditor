@@ -325,58 +325,70 @@ namespace
 
 					switch (Type)
 					{
-					case 1:
-						S.Value.assign(reinterpret_cast<char const*>(Data.data() + Begin), Count);
-						break;
-					case 2:
-					{
-						uint64_t V = 0;
-
-						for (size_t I = 0; I < Count; ++I)
+						case 1:
 						{
-							V |= uint64_t(Data[Begin + I]) << (I * 8);
+							S.Value.assign(reinterpret_cast<char const*>(Data.data() + Begin), Count);
+							break;
 						}
-
-						if (Count && Count < 8 && (Data[End - 1] & 128))
+						case 2:
 						{
-							V |= (~0ull) << (Count * 8);
-						}
+							uint64_t V = 0;
 
-						S.Value = std::to_string(int64_t(V));
-						break;
-					}
-					case 3:
-					{
-						std::ostringstream Out;
-						Out << std::setprecision(std::numeric_limits<float>::max_digits10);
-
-						for (size_t I = 0; I < Count; I += 4)
-						{
-							float F;
-							uint32_t Bits = BinaryData::U32(Data, Begin + I);
-							std::memcpy(&F, &Bits, 4);
-
-							if (I)
+							for (size_t I = 0; I < Count; ++I)
 							{
-								Out << ' ';
+								V |= uint64_t(Data[Begin + I]) << (I * 8);
 							}
 
-							Out << F;
-						}
+							if (Count && Count < 8 && (Data[End - 1] & 128))
+							{
+								V |= (~0ull) << (Count * 8);
+							}
 
-						S.Value = Out.str();
-						break;
-					}
-					case 4:
-						S.Value = Count ? "true" : "false";
-						break;
-					case 5:
-					case 6:
-						S.Value = BinaryData::Base64(S.Original);
-						break;
-					default:
-						throw std::runtime_error(
-							"Unsupported packed XML value type: " + std::to_string(Type));
+							S.Value = std::to_string(int64_t(V));
+							break;
+						}
+						case 3:
+						{
+							std::ostringstream Out;
+							Out << std::setprecision(std::numeric_limits<float>::max_digits10);
+
+							for (size_t I = 0; I < Count; I += 4)
+							{
+								float F;
+								uint32_t Bits = BinaryData::U32(Data, Begin + I);
+								std::memcpy(&F, &Bits, 4);
+
+								if (I)
+								{
+									Out << ' ';
+								}
+
+								Out << F;
+							}
+
+							S.Value = Out.str();
+							break;
+						}
+						case 4:
+						{
+							S.Value = Count ? "true" : "false";
+							break;
+						}
+						case 5:
+						{
+							S.Value = BinaryData::Base64(S.Original);
+							break;
+						}
+						case 6:
+						{
+							S.Value = BinaryData::Base64(S.Original);
+							break;
+						}
+						default:
+						{
+							throw std::runtime_error(
+								"Unsupported packed XML value type: " + std::to_string(Type));
+						}
 					}
 				}
 
@@ -398,6 +410,7 @@ namespace
 				for (;;)
 				{
 					size_t Begin = Pos;
+
 					while (Pos < Data.size() && Data[Pos])
 					{
 						++Pos;
@@ -490,52 +503,64 @@ static Bytes ScalarBytes(Section const& S)
 
 	switch (S.ValueType)
 	{
-	case 1:
-		BinaryData::Append(B, S.Value);
-		break;
-	case 2:
-	{
-		int64_t V = std::stoll(S.Value);
-		size_t Size = V == 0                   ? 0
-			: V >= -128 && V <= 127            ? 1
-			: V >= -32768 && V <= 32767        ? 2
-			: V >= INT32_MIN && V <= INT32_MAX ? 4
-											   : 8;
-
-		for (size_t I = 0; I < Size; ++I)
+		case 1:
 		{
-			B.push_back(uint8_t(uint64_t(V) >> (8 * I)));
+			BinaryData::Append(B, S.Value);
+			break;
 		}
-
-		break;
-	}
-	case 3:
-	{
-		std::istringstream In(S.Value);
-		float F;
-
-		while (In >> F)
+		case 2:
 		{
-			uint32_t V;
-			std::memcpy(&V, &F, 4);
-			BinaryData::Put32(B, V);
-		}
+			int64_t V = std::stoll(S.Value);
+			size_t Size = V == 0                   ? 0
+				: V >= -128 && V <= 127            ? 1
+				: V >= -32768 && V <= 32767        ? 2
+				: V >= INT32_MIN && V <= INT32_MAX ? 4
+												   : 8;
 
-		break;
-	}
-	case 4:
-		if (S.Value == "true" || S.Value == "1")
+			for (size_t I = 0; I < Size; ++I)
+			{
+				B.push_back(uint8_t(uint64_t(V) >> (8 * I)));
+			}
+
+			break;
+		}
+		case 3:
 		{
-			B.push_back(1);
-		}
+			std::istringstream In(S.Value);
+			float F;
 
-		break;
-	case 5:
-	case 6:
-		B = BinaryData::Unbase64(S.Value);
-		break;
-	default:
-		throw std::runtime_error("Unsupported packed value type");
+			while (In >> F)
+			{
+				uint32_t V;
+				std::memcpy(&V, &F, 4);
+				BinaryData::Put32(B, V);
+			}
+
+			break;
+		}
+		case 4:
+		{
+			if (S.Value == "true" || S.Value == "1")
+			{
+				B.push_back(1);
+			}
+
+			break;
+		}
+		case 5:
+		{
+			B = BinaryData::Unbase64(S.Value);
+			break;
+		}
+		case 6:
+		{
+			B = BinaryData::Unbase64(S.Value);
+			break;
+		}
+		default:
+		{
+			throw std::runtime_error("Unsupported packed value type");
+		}
 	}
 
 	return B;

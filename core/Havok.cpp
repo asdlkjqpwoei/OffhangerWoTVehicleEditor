@@ -147,6 +147,7 @@ namespace
 				size_t Begin = Payload + Item.Offset;
 				Bounds(Begin, Item.Count);
 				size_t End = Begin;
+
 				while (End < Begin + Item.Count && Data[End])
 				{
 					++End;
@@ -431,10 +432,12 @@ namespace
 				for (size_t Position = StringsChunk.Begin; Position < StringsChunk.End;)
 				{
 					size_t End = Position;
+
 					while (End < StringsChunk.End && Data[End])
 					{
 						++End;
 					}
+
 					Strings.emplace_back(Data.begin() + Position, Data.begin() + End);
 					Position = End + 1;
 				}

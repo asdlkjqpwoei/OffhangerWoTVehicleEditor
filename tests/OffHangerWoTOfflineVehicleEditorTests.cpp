@@ -2668,14 +2668,17 @@ namespace
 				std::istringstream Before(Depression->Field.Value), After(Stored);
 				std::vector<double> OldValues, NewValues;
 				double Number;
+
 				while (Before >> Number)
 				{
 					OldValues.push_back(Number);
 				}
+
 				while (After >> Number)
 				{
 					NewValues.push_back(Number);
 				}
+
 				Check(OldValues.size() == NewValues.size(), "121 pitch profile changed its shape");
 
 				for (size_t Index = 0; Index < OldValues.size(); ++Index)
@@ -2801,10 +2804,12 @@ int wmain(int ArgumentCount, wchar_t** Arguments)
 			Check(!Copy.IsLegacyJson(), "UI invalid-record fixture requires a modern save copy");
 			ValuePtr Vehicles = Copy.GetRoot()->Get("vehicles");
 			int64_t Id = 900000;
+
 			while (Vehicles->Get(Id))
 			{
 				++Id;
 			}
+
 			ValuePtr Invalid = Value::Make(ValueKind::Dictionary);
 			Invalid->Set("compDescr", Value::FromBytes(Bytes{0xf3, 0xff, 0xff}));
 			Invalid->Set("crew", Value::MakeList());

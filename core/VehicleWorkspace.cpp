@@ -282,6 +282,7 @@ static std::optional<std::vector<double>> Numbers(std::string const& Text)
 	std::istringstream Stream(Text);
 	std::vector<double> Values;
 	double Value;
+
 	while (Stream >> Value)
 	{
 		Values.push_back(Value);
@@ -364,244 +365,6 @@ static void ReportWorkspaceStage(
 static std::string ScopeKey(DocumentScope const& Scope)
 {
 	return Key(Scope.Path) + "/" + Scope.Component + "/" + Scope.Module;
-}
-
-size_t VehicleWorkspace::AppliedCount() const
-{
-	return Applied.size();
-}
-
-VehicleDocument const& VehicleWorkspace::Get(std::string const& Path) const
-{
-	return Documents.at(Key(Path));
-}
-
-std::vector<DocumentScope> const& VehicleWorkspace::VehicleScopes(Vehicle const& Vehicle) const
-{
-	return Scopes.at(Vehicle.Name);
-}
-
-void VehicleWorkspace::Open(Catalog const& Input,
-	DefaultResources const* NativeDefaults,
-	FileSystem::path Cache,
-	FileSystem::path Overrides)
-{
-	Catalogue = &Input;
-	Defaults = NativeDefaults;
-	CacheFile = std::move(Cache);
-	CacheCrc = !CacheFile.empty() && FileSystem::exists(CacheFile)
-		? std::optional<uint32_t>(BinaryData::Crc32(FileIO::Read(CacheFile, 256ull * 1024 * 1024)))
-		: std::nullopt;
-	OverrideRoot = FileSystem::absolute(Overrides).lexically_normal();
-	ResourceSignature = Input.GetResources().GetLoadedSignature();
-	Documents.clear();
-	EditPreimages.clear();
-	Applied.clear();
-	Owners.clear();
-	ResetInProgress = false;
-	ApplyInProgress = false;
-	LegacyLedger = false;
-	LastCache = {};
-	Scopes.clear();
-	Users.clear();
-	RealParameters.clear();
-	BuildScopes();
-
-	if (!CacheFile.empty() && FileSystem::is_regular_file(CacheFile))
-	{
-		{
-			CacheFileLock Lock(CacheFile, false);
-			RestoreCache();
-		}
-
-		if (LegacyLedger && !GameProcess::IsRunning())
-		{
-			CacheFileLock Lock(CacheFile);
-			Persist();
-			LegacyLedger = false;
-		}
-	}
-
-	++ChangeRevision;
-}
-
-VehicleDocument& VehicleWorkspace::Document(std::string const& Path)
-{
-	std::string ResourceKey = Key(Path);
-
-	if (decltype(Documents)::iterator Found = Documents.find(ResourceKey); Found != Documents.end())
-	{
-		if (InBatch && !EditPreimages.contains(ResourceKey))
-		{
-			EditPreimages.emplace(ResourceKey, Found->second);
-		}
-
-		return Found->second;
-	}
-
-	if (!Catalogue)
-	{
-		throw std::runtime_error("Load game data first");
-	}
-
-	Resource const* Source = Catalogue->GetResources().Find(Path);
-
-	if (!Source)
-	{
-		throw std::runtime_error("Missing resource: " + Path);
-	}
-
-	Bytes Data = Source->Read();
-	DataSection Parsed = DataSection::Parse(Data);
-	VehicleDocument& Result =
-		Documents
-			.emplace(ResourceKey,
-				VehicleDocument{Source->Path, Parsed, Parsed, Parsed, Data, BinaryData::Crc32(Data)})
-			.first->second;
-
-	if (InBatch)
-	{
-		EditPreimages.emplace(ResourceKey, Result);
-	}
-
-	return Result;
-}
-
-std::vector<std::string> VehicleWorkspace::SharedUsers(DocumentScope const& Scope) const
-{
-	if (Scope.Path.find("/components/") == Scope.Path.npos)
-	{
-		return {};
-	}
-
-	decltype(Users)::const_iterator Found = Users.find(ScopeKey(Scope));
-
-	if (Found == Users.end())
-	{
-		return {};
-	}
-
-	return {Found->second.begin(), Found->second.end()};
-}
-
-std::vector<VehicleValue> VehicleWorkspace::Values(Vehicle const& Vehicle, ValueFilter const& Include)
-{
-	std::vector<VehicleValue> Result;
-
-	for (DocumentScope const& Scope : VehicleScopes(Vehicle))
-	{
-		DataSection& Data = Document(Scope.Path).Current;
-		std::vector<std::string> Shared = SharedUsers(Scope);
-		NodeAddress Address = Scope.Root;
-
-		CollectVehicleValues(Result,
-			Include,
-			Scope,
-			Shared,
-			Address,
-			Resolve(Data, Scope.Root),
-			Display(Names(Data, Scope.Root)));
-	}
-
-	return Result;
-}
-
-std::string VehicleWorkspace::Display(NamedAddress const& Names)
-{
-	std::string Result;
-
-	for (NodeName const& Step : Names)
-	{
-		Result += "/" + Step.Name + (Step.Ordinal ? "[" + std::to_string(Step.Ordinal + 1) + "]" : "");
-	}
-
-	return Result;
-}
-
-bool VehicleWorkspace::IsReadOnly(Section const& Node)
-{
-	std::string Name = TextUtils::Lower(Node.Name);
-	std::string Value = TextUtils::Lower(Node.Value);
-	return Node.ValueType == 6 || Name == "id" || Name == "gold" || Name.starts_with("xmlns") ||
-		Node.Name.find(':') != std::string::npos ||
-		TextUtils::Lower(TextUtils::Trim(Node.Value)) == "shared" || Node.Value.empty() ||
-		Value.ends_with(".model") || Value.ends_with(".havok") || Name == "effects" || Name == "userstring" ||
-		Name == "shortuserstring" || Name == "icon";
-}
-
-NodeAddress VehicleWorkspace::Locate(DataSection const& Data, NamedAddress const& Names)
-{
-	NodeAddress Result;
-	Section const* Node = &Data.GetRoot();
-
-	for (NodeName const& Step : Names)
-	{
-		size_t Occurrence{}, Index{};
-
-		for (; Index < Node->Children.size(); ++Index)
-		{
-			if (Node->Children[Index].Name == Step.Name && Occurrence++ == Step.Ordinal)
-			{
-				break;
-			}
-		}
-
-		if (Index == Node->Children.size())
-		{
-			throw std::runtime_error("Missing XML field: " + Step.Name);
-		}
-
-		Result.push_back(Index);
-		Node = &Node->Children[Index];
-	}
-
-	return Result;
-}
-
-NamedAddress VehicleWorkspace::Names(DataSection const& Data, NodeAddress const& Address)
-{
-	NamedAddress Result;
-	Section const* Node = &Data.GetRoot();
-
-	for (unsigned long long Index : Address)
-	{
-		Section const& Child = Node->Children.at(Index);
-		size_t Ordinal{};
-
-		for (size_t Before = 0; Before < Index; ++Before)
-		{
-			Ordinal += Node->Children[Before].Name == Child.Name;
-		}
-
-		Result.push_back({Child.Name, Ordinal});
-		Node = &Child;
-	}
-
-	return Result;
-}
-
-Section& VehicleWorkspace::Resolve(DataSection& Data, NodeAddress const& Address)
-{
-	Section* Node = &Data.GetRoot();
-
-	for (unsigned long long Index : Address)
-	{
-		Node = &Node->Children.at(Index);
-	}
-
-	return *Node;
-}
-
-Section const& VehicleWorkspace::Resolve(DataSection const& Data, NodeAddress const& Address)
-{
-	Section const* Node = &Data.GetRoot();
-
-	for (unsigned long long Index : Address)
-	{
-		Node = &Node->Children.at(Index);
-	}
-
-	return *Node;
 }
 
 void VehicleWorkspace::ApplyBatchEdits(Vehicle const& Vehicle, std::vector<VehicleValue> const& Changes)
@@ -927,6 +690,749 @@ void VehicleWorkspace::IndexRealParameters(
 
 		IndexRealParameters(Child, ValueKey, NextSkip, false);
 	}
+}
+
+SectionStructure const& VehicleWorkspace::ReadScopeStructure(
+	std::map<std::string, SectionStructure>& Tables, std::string const& Path)
+{
+	std::string ResourceKey = Key(Path);
+
+	if (!Tables.contains(ResourceKey))
+	{
+		SectionStructure Shape = DataSection::ParseStructure(Catalogue->GetResources().Find(Path)->Read());
+		bool ComponentTable = ResourceKey.find("/components/") != ResourceKey.npos;
+		std::string Group = NumericKey(ResourceKey, std::vector<std::string_view>{});
+
+		// Reuse the canonical prefix down each branch instead of rebuilding it from the root
+		// (and revalidating the same resource path) for every numeric leaf.
+
+		if (Shape.RealNumber)
+		{
+			RealParameters.insert(Group);
+		}
+
+		IndexRealParameters(
+			Shape, Group, ComponentTable || ResourceKey.ends_with("/list.xml") ? 1 : 0, ComponentTable);
+		Tables.emplace(ResourceKey, std::move(Shape));
+	}
+
+	return Tables.at(ResourceKey);
+}
+
+bool VehicleWorkspace::AcceptsReal(
+	std::string const& Path, Section const& Node, NamedAddress const& Names) const
+{
+	std::string Leaf = TextUtils::Lower(Node.Name);
+
+	if (Leaf == "level" || Leaf == "price" || Leaf == "maxhealth" || Leaf == "maxregenhealth" ||
+		Leaf == "maxammo" || Leaf == "count" || Node.Name.ends_with("Count"))
+	{
+		return false;
+	}
+
+	// Durations and firing rates remain continuous even in a client whose examples are all whole numbers.
+	static std::set<std::string> const Continuous = {"reloadtime",
+		"reloadtimes",
+		"autoreloadtimes",
+		"aimingtime",
+		"repairtime",
+		"rate",
+		"intraclipreload",
+		"intraburstreload",
+		"chargetime",
+		"reloadlocktime",
+		"ratetime",
+		"aftershotdelay",
+		"switchontime",
+		"switchofftime",
+		"stunduration",
+		"minstunduration",
+		"maxstunduration",
+		"duration",
+		"dualgunchargetime",
+		"dualgunreloadcooldown",
+		"dualgunswitchtime"};
+
+	return Continuous.contains(Leaf) || RealParameters.contains(NumericKey(Path, Names)) ||
+		Node.ValueType == 3 || (Node.Value.find_first_of(".eE") != Node.Value.npos && Numbers(Node.Value));
+}
+
+void VehicleWorkspace::CompareXmlStructure(
+	std::string const& Path, NamedAddress& Names, Section const& Before, Section const& After) const
+{
+	bool NumericText = Before.ValueType == 2 && After.ValueType == 1 && AcceptsReal(Path, Before, Names) &&
+		Numbers(Before.Value) && Numbers(After.Value);
+
+	if (Before.Name != After.Name || Before.Attributes != After.Attributes ||
+		(Before.ValueType != After.ValueType && !NumericText))
+	{
+		throw std::runtime_error("XML identity, type or attributes changed");
+	}
+
+	if (IsReadOnly(Before) && Before.Value != After.Value)
+	{
+		throw std::runtime_error("A structural XML value changed");
+	}
+
+	if (!IsReadOnly(Before) && (Before.Value != After.Value || NumericText))
+	{
+		(void)ValidateValue(Path, Before, Before, Names, After.Value);
+	}
+
+	std::vector<Section const*> BeforeChildren, AfterChildren;
+
+	CollectComparableXmlChildren(Before, BeforeChildren);
+	CollectComparableXmlChildren(After, AfterChildren);
+
+	if (BeforeChildren.size() != AfterChildren.size())
+	{
+		throw std::runtime_error("Adding or removing XML nodes is not allowed");
+	}
+
+	std::map<std::string, size_t> Ordinals;
+
+	for (size_t Index = 0; Index < BeforeChildren.size(); ++Index)
+	{
+		std::string const& Name = BeforeChildren[Index]->Name;
+		Names.push_back({Name, Ordinals[Name]++});
+		CompareXmlStructure(Path, Names, *BeforeChildren[Index], *AfterChildren[Index]);
+		Names.pop_back();
+	}
+
+	if (Section const* Health = After.Child("maxHealth"))
+	{
+		if (Section const* Regenerated = After.Child("maxRegenHealth"))
+		{
+			std::optional<std::vector<double>> Maximum = Numbers(Health->Value),
+											   Repaired = Numbers(Regenerated->Value);
+
+			if (Maximum && Repaired && Repaired->front() > Maximum->front())
+			{
+				throw std::runtime_error("Repaired module health exceeds maximum health");
+			}
+		}
+	}
+
+	Section const *Clip = After.Child("clip"), *PreviousClip = Before.Child("clip");
+	Section const *Automatic = After.Child("autoreload"), *PreviousAutomatic = Before.Child("autoreload");
+
+	if (Clip && PreviousClip && Automatic && PreviousAutomatic)
+	{
+		std::optional<std::vector<double>> Times = Numbers(Automatic->Text("reloadTime"));
+		std::optional<std::vector<double>> OldTimes = Numbers(PreviousAutomatic->Text("reloadTime"));
+		std::optional<std::vector<double>> Count = Numbers(Clip->Text("count")),
+										   OldCount = Numbers(PreviousClip->Text("count"));
+
+		if (Times && OldTimes && Count && OldCount && OldTimes->size() == size_t(OldCount->front()) &&
+			Times->size() != size_t(Count->front()))
+		{
+			throw std::runtime_error("Autoreload times must match the native magazine count");
+		}
+	}
+}
+
+void VehicleWorkspace::ValidateStructure(
+	std::string const& Path, DataSection const& Initial, DataSection const& Current) const
+{
+	if (Initial.IsPacked() != Current.IsPacked())
+	{
+		throw std::runtime_error("Changing XML storage format is not allowed");
+	}
+
+	NamedAddress Names;
+
+	CompareXmlStructure(Path, Names, Initial.GetRoot(), Current.GetRoot());
+}
+
+Section VehicleWorkspace::ValidateValue(std::string const& Path,
+	Section const& Initial,
+	Section const& Node,
+	NamedAddress const& Names,
+	std::string const& Value) const
+{
+	if (IsReadOnly(Node))
+	{
+		throw std::runtime_error("This field is structural or read-only");
+	}
+
+	if (Value.size() > 65536)
+	{
+		throw std::runtime_error("XML value exceeds the editor limit");
+	}
+
+	if ((Node.Value == "true" || Node.Value == "false") && Value != "true" && Value != "false" &&
+		Value != "0" && Value != "1")
+	{
+		throw std::runtime_error("Use true, false, zero or one for a boolean value");
+	}
+
+	std::optional<std::vector<double>> OriginalNumbers = Numbers(Node.Value), EditedNumbers = Numbers(Value);
+	bool Real = AcceptsReal(Path, Initial, Names);
+
+	if (OriginalNumbers)
+	{
+		if (!EditedNumbers || OriginalNumbers->size() != EditedNumbers->size())
+		{
+			throw std::runtime_error("Keep the original number of numeric/vector components");
+		}
+
+		for (double Number : *EditedNumbers)
+		{
+			if (!std::isfinite(Number) || std::abs(Number) > 1e12)
+			{
+				throw std::runtime_error("A finite numeric value is required");
+			}
+		}
+
+		if (!Real)
+		{
+			std::istringstream Components(Value);
+			std::string Component;
+
+			while (Components >> Component)
+			{
+				if (!IntegerLiteral(Component))
+				{
+					throw std::runtime_error("This parameter requires integer values");
+				}
+			}
+		}
+
+		std::string Path = TextUtils::Lower(Display(Names));
+		std::string Leaf = TextUtils::Lower(Node.Name);
+		bool Positive = Leaf == "reloadtime" || Leaf == "aimingtime" || Leaf == "maxhealth" ||
+			Leaf == "power" || Leaf == "smplenginepower" || Leaf == "weight" || Leaf == "terrainresistance" ||
+			Leaf == "terrainresistancefactors" || Leaf == "rate" || Leaf == "reloadtimes" ||
+			Leaf == "shotdispersionradius";
+		bool Nonnegative = Positive || Leaf == "level" || Leaf == "price" || Leaf == "forward" ||
+			Leaf == "backward" || Leaf == "terrainresistance" || Leaf == "shotdispersionradius" ||
+			Leaf == "count" || Leaf == "rate" || Leaf == "fireprobability";
+
+		for (double Number : *EditedNumbers)
+		{
+			if ((Positive && Number <= 0) || (Nonnegative && Number < 0))
+			{
+				throw std::runtime_error("Value is outside the safe range for this parameter");
+			}
+		}
+
+		if (Leaf == "level" &&
+			(EditedNumbers->at(0) < 1 || EditedNumbers->at(0) > 11 ||
+				std::floor(EditedNumbers->at(0)) != EditedNumbers->at(0)))
+		{
+			throw std::runtime_error("Vehicle tier must be an integer from 1 to 11");
+		}
+
+		if ((Leaf == "fireprobability" || Leaf == "firestartingchance" || Leaf == "firepenalty" ||
+				Leaf == "guaranteedstunduration" || Leaf == "damagedurationcoeff" ||
+				Leaf == "guaranteedstuneffect" || Leaf == "damageeffectcoeff" || Leaf == "boostfraction" ||
+				Leaf == "stunfactor") &&
+			(EditedNumbers->at(0) < 0 || EditedNumbers->at(0) > 1))
+		{
+			throw std::runtime_error("Probability must be between zero and one");
+		}
+
+		if ((Leaf == "count" || Leaf.ends_with("shellcount")) &&
+			(Path.find("clip") != Path.npos || Path.find("burst") != Path.npos ||
+				Path.find("double") != Path.npos))
+		{
+			if (EditedNumbers->at(0) < 1 || EditedNumbers->at(0) > 120 ||
+				std::floor(EditedNumbers->at(0)) != EditedNumbers->at(0))
+			{
+				throw std::runtime_error("Native magazine count must be an integer from 1 to 120");
+			}
+		}
+	}
+
+	Section Checked = Node;
+	Checked.ValueType = Initial.ValueType;
+
+	if (Real && OriginalNumbers && Checked.ValueType == 2 && !IntegerLiteral(Value))
+	{
+		Checked.ValueType = 1; // Packed XML also stores native decimal scalars as numeric text.
+	}
+
+	Checked.Set(Value);
+
+	return Checked;
+}
+
+void VehicleWorkspace::Commit(std::function<void()> const& Command)
+{
+	if (InBatch)
+	{
+		Command();
+		return;
+	}
+
+	GameProcess::EnsureWritesAllowed();
+	EditPreimages.clear();
+	std::map<std::string, std::set<std::string>> PreviousOwners = Owners;
+	InBatch = true;
+
+	try
+	{
+		Command();
+
+		// Only documents touched by this transaction need a preimage and validation.
+		// Cached documents for previously viewed vehicles can be very large.
+		for (const std::pair<std::string const, VehicleDocument>& Pair : EditPreimages)
+		{
+			const std::string& Path = Pair.first;
+
+			VehicleDocument const& Data = Documents.at(Path);
+			ValidateStructure(Path, Data.Initial, Data.Current);
+			DataSection::Parse(Data.Current.Serialize());
+		}
+
+		// Pending edits live only in memory and are discarded on exit.
+		++ChangeRevision;
+		InBatch = false;
+		EditPreimages.clear();
+	}
+	catch (...)
+	{
+		for (std::pair<std::string const, VehicleDocument>& Pair : EditPreimages)
+		{
+			const std::string& Path = Pair.first;
+			VehicleDocument& Before = Pair.second;
+
+			Documents.at(Path) = std::move(Before);
+		}
+
+		EditPreimages.clear();
+		Owners = std::move(PreviousOwners);
+		InBatch = false;
+		throw;
+	}
+}
+
+std::vector<std::pair<std::string, Bytes>> VehicleWorkspace::PendingFiles() const
+{
+	std::vector<std::pair<std::string, Bytes>> Result;
+
+	for (const std::pair<std::string const, VehicleDocument>& Pair : Documents)
+	{
+		const std::string& Path = Pair.first;
+		const VehicleDocument& Data = Pair.second;
+
+		if (Data.Current.Serialize() != Data.Loaded.Serialize())
+		{
+			Result.emplace_back(Data.Path, Data.Current.Serialize());
+		}
+	}
+
+	return Result;
+}
+
+void VehicleWorkspace::Persist() const
+{
+	if (CacheFile.empty())
+	{
+		return;
+	}
+
+	std::optional<uint32_t> Existing = FileSystem::exists(CacheFile)
+		? std::optional<uint32_t>(BinaryData::Crc32(FileIO::Read(CacheFile, 256ull * 1024 * 1024)))
+		: std::nullopt;
+
+	if (Existing != CacheCrc)
+	{
+		throw std::runtime_error(
+			"Another editor instance changed this working cache; reload its current data first");
+	}
+
+	if (Applied.empty() && !ResetInProgress && !ApplyInProgress)
+	{
+		GameProcess::EnsureWritesAllowed();
+
+		if (Existing)
+		{
+			FileSystem::remove(FileIO::NativePath(CacheFile));
+		}
+
+		CacheCrc.reset();
+		return;
+	}
+
+	YAML::Node Manifest;
+	Manifest["format"] = "OffHanger.Workspace";
+	Manifest["schema"] = 3;
+	Manifest["reset_in_progress"] = ResetInProgress;
+	Manifest["apply_in_progress"] = ApplyInProgress;
+	Manifest["override_root"] = FileIO::PathUtf8(OverrideRoot);
+	std::vector<std::pair<std::string, Bytes>> Files;
+
+	for (const std::pair<std::string const, VehicleDocument>& Pair : Documents)
+	{
+		const std::string& Path = Pair.first;
+		const VehicleDocument& Data = Pair.second;
+
+		if (!Applied.contains(Path))
+		{
+			continue;
+		}
+
+		YAML::Node Item;
+		Item["path"] = Data.Path;
+		Item["loaded_crc"] = Data.LoadedCrc;
+
+		if (decltype(Owners)::const_iterator Found = Owners.find(Path); Found != Owners.end())
+		{
+			for (std::string const& Owner : Found->second)
+			{
+				Item["vehicles"].push_back(Owner);
+			}
+		}
+
+		Files.emplace_back("initial/" + Path, Data.InitialBytes);
+
+		if (decltype(Applied)::const_iterator Found = Applied.find(Path); Found != Applied.end())
+		{
+			Item["applied"]["existed"] = Found->second.Existed;
+			Item["applied"]["crc"] = Found->second.LastCrc;
+			Item["applied"]["previous_crc"] = Found->second.PreviousCrc;
+
+			if (Found->second.Existed)
+			{
+				Files.emplace_back("preimage/" + Path, Found->second.Before);
+			}
+		}
+
+		Manifest["files"].push_back(Item);
+	}
+
+	std::string Text = YamlFile::Emit(Manifest);
+	Files.emplace_back("workspace.yaml", Bytes(Text.begin(), Text.end()));
+	Archive::WriteZip(CacheFile, Files);
+	CacheCrc = BinaryData::Crc32(FileIO::Read(CacheFile, 256ull * 1024 * 1024));
+}
+
+void VehicleWorkspace::RestoreCache()
+{
+	Archive Cache(CacheFile);
+	std::map<std::string, Bytes> Files;
+	uint64_t Total{};
+
+	for (ZipEntry const& Entry : Cache.GetEntries())
+	{
+		if ((Total += Entry.Size) > 256ull * 1024 * 1024)
+		{
+			throw std::runtime_error("Working cache exceeds size limit");
+		}
+
+		if (!Files.emplace(Key(Entry.Name), Cache.Read(Entry)).second)
+		{
+			throw std::runtime_error("Duplicate cache entry");
+		}
+	}
+
+	Bytes const& Text = Files.at("workspace.yaml");
+	YAML::Node Manifest = YAML::Load(std::string(Text.begin(), Text.end()));
+
+	if (Manifest["format"].as<std::string>() != "OffHanger.Workspace" ||
+		(Manifest["schema"].as<int>() != 2 && Manifest["schema"].as<int>() != 3) ||
+		TextUtils::Lower(Manifest["override_root"].as<std::string>()) !=
+			TextUtils::Lower(FileIO::PathUtf8(OverrideRoot)))
+	{
+		throw std::runtime_error("Working cache belongs to a different game override directory");
+	}
+
+	ResetInProgress = Manifest["reset_in_progress"].as<bool>(false);
+	LegacyLedger = Manifest["schema"].as<int>() == 2;
+	ApplyInProgress = Manifest["apply_in_progress"].as<bool>(false);
+
+	for (YAML::detail::iterator_value Item : Manifest["files"])
+	{
+		if (!Item["applied"])
+		{
+			continue; // Legacy pending drafts are deliberately not restored.
+		}
+
+		std::string Path = Item["path"].as<std::string>(), ResourceKey = Key(Path);
+		VehicleDocument& Data = Document(Path);
+		Data.InitialBytes = Files.at("initial/" + ResourceKey);
+		Data.Initial = DataSection::Parse(Data.InitialBytes);
+
+		if (YAML::Node Record = Item["applied"])
+		{
+			AppliedFile File;
+			File.Existed = Record["existed"].as<bool>();
+			File.LastCrc = Record["crc"].as<uint32_t>();
+			File.PreviousCrc = Record["previous_crc"].as<uint32_t>(0);
+
+			if (File.Existed)
+			{
+				File.Before = Files.at("preimage/" + ResourceKey);
+			}
+
+			FileSystem::path Target = OverrideRoot / TextUtils::Wide(Data.Path);
+			uint32_t Actual = FileSystem::exists(Target) ? BinaryData::Crc32(FileIO::Read(Target)) : 0;
+			bool Restored = ResetInProgress &&
+				(File.Existed ? FileSystem::exists(Target) && Actual == BinaryData::Crc32(File.Before)
+							  : !FileSystem::exists(Target));
+
+			if (Actual != File.LastCrc && Actual != File.PreviousCrc && !Restored)
+			{
+				throw std::runtime_error("An applied editor file was modified externally: " + Data.Path);
+			}
+
+			Applied[ResourceKey] = std::move(File);
+
+			if (FileSystem::is_regular_file(Target))
+			{
+				Bytes ActualBytes = FileIO::Read(Target);
+				Data.Loaded = DataSection::Parse(ActualBytes);
+				Data.LoadedCrc = BinaryData::Crc32(ActualBytes);
+			}
+		}
+
+		Data.Current = Data.Loaded;
+		ValidateStructure(Path, Data.Initial, Data.Current);
+
+		for (YAML::detail::iterator_value Owner : Item["vehicles"])
+		{
+			Owners[ResourceKey].insert(Owner.as<std::string>());
+		}
+	}
+}
+
+size_t VehicleWorkspace::AppliedCount() const
+{
+	return Applied.size();
+}
+
+VehicleDocument const& VehicleWorkspace::Get(std::string const& Path) const
+{
+	return Documents.at(Key(Path));
+}
+
+std::vector<DocumentScope> const& VehicleWorkspace::VehicleScopes(Vehicle const& Vehicle) const
+{
+	return Scopes.at(Vehicle.Name);
+}
+
+void VehicleWorkspace::Open(Catalog const& Input,
+	DefaultResources const* NativeDefaults,
+	FileSystem::path Cache,
+	FileSystem::path Overrides)
+{
+	Catalogue = &Input;
+	Defaults = NativeDefaults;
+	CacheFile = std::move(Cache);
+	CacheCrc = !CacheFile.empty() && FileSystem::exists(CacheFile)
+		? std::optional<uint32_t>(BinaryData::Crc32(FileIO::Read(CacheFile, 256ull * 1024 * 1024)))
+		: std::nullopt;
+	OverrideRoot = FileSystem::absolute(Overrides).lexically_normal();
+	ResourceSignature = Input.GetResources().GetLoadedSignature();
+	Documents.clear();
+	EditPreimages.clear();
+	Applied.clear();
+	Owners.clear();
+	ResetInProgress = false;
+	ApplyInProgress = false;
+	LegacyLedger = false;
+	LastCache = {};
+	Scopes.clear();
+	Users.clear();
+	RealParameters.clear();
+	BuildScopes();
+
+	if (!CacheFile.empty() && FileSystem::is_regular_file(CacheFile))
+	{
+		{
+			CacheFileLock Lock(CacheFile, false);
+			RestoreCache();
+		}
+
+		if (LegacyLedger && !GameProcess::IsRunning())
+		{
+			CacheFileLock Lock(CacheFile);
+			Persist();
+			LegacyLedger = false;
+		}
+	}
+
+	++ChangeRevision;
+}
+
+VehicleDocument& VehicleWorkspace::Document(std::string const& Path)
+{
+	std::string ResourceKey = Key(Path);
+
+	if (decltype(Documents)::iterator Found = Documents.find(ResourceKey); Found != Documents.end())
+	{
+		if (InBatch && !EditPreimages.contains(ResourceKey))
+		{
+			EditPreimages.emplace(ResourceKey, Found->second);
+		}
+
+		return Found->second;
+	}
+
+	if (!Catalogue)
+	{
+		throw std::runtime_error("Load game data first");
+	}
+
+	Resource const* Source = Catalogue->GetResources().Find(Path);
+
+	if (!Source)
+	{
+		throw std::runtime_error("Missing resource: " + Path);
+	}
+
+	Bytes Data = Source->Read();
+	DataSection Parsed = DataSection::Parse(Data);
+	VehicleDocument& Result =
+		Documents
+			.emplace(ResourceKey,
+				VehicleDocument{Source->Path, Parsed, Parsed, Parsed, Data, BinaryData::Crc32(Data)})
+			.first->second;
+
+	if (InBatch)
+	{
+		EditPreimages.emplace(ResourceKey, Result);
+	}
+
+	return Result;
+}
+
+std::vector<std::string> VehicleWorkspace::SharedUsers(DocumentScope const& Scope) const
+{
+	if (Scope.Path.find("/components/") == Scope.Path.npos)
+	{
+		return {};
+	}
+
+	decltype(Users)::const_iterator Found = Users.find(ScopeKey(Scope));
+
+	if (Found == Users.end())
+	{
+		return {};
+	}
+
+	return {Found->second.begin(), Found->second.end()};
+}
+
+std::vector<VehicleValue> VehicleWorkspace::Values(Vehicle const& Vehicle, ValueFilter const& Include)
+{
+	std::vector<VehicleValue> Result;
+
+	for (DocumentScope const& Scope : VehicleScopes(Vehicle))
+	{
+		DataSection& Data = Document(Scope.Path).Current;
+		std::vector<std::string> Shared = SharedUsers(Scope);
+		NodeAddress Address = Scope.Root;
+
+		CollectVehicleValues(Result,
+			Include,
+			Scope,
+			Shared,
+			Address,
+			Resolve(Data, Scope.Root),
+			Display(Names(Data, Scope.Root)));
+	}
+
+	return Result;
+}
+
+std::string VehicleWorkspace::Display(NamedAddress const& Names)
+{
+	std::string Result;
+
+	for (NodeName const& Step : Names)
+	{
+		Result += "/" + Step.Name + (Step.Ordinal ? "[" + std::to_string(Step.Ordinal + 1) + "]" : "");
+	}
+
+	return Result;
+}
+
+bool VehicleWorkspace::IsReadOnly(Section const& Node)
+{
+	std::string Name = TextUtils::Lower(Node.Name);
+	std::string Value = TextUtils::Lower(Node.Value);
+	return Node.ValueType == 6 || Name == "id" || Name == "gold" || Name.starts_with("xmlns") ||
+		Node.Name.find(':') != std::string::npos ||
+		TextUtils::Lower(TextUtils::Trim(Node.Value)) == "shared" || Node.Value.empty() ||
+		Value.ends_with(".model") || Value.ends_with(".havok") || Name == "effects" || Name == "userstring" ||
+		Name == "shortuserstring" || Name == "icon";
+}
+
+NodeAddress VehicleWorkspace::Locate(DataSection const& Data, NamedAddress const& Names)
+{
+	NodeAddress Result;
+	Section const* Node = &Data.GetRoot();
+
+	for (NodeName const& Step : Names)
+	{
+		size_t Occurrence{}, Index{};
+
+		for (; Index < Node->Children.size(); ++Index)
+		{
+			if (Node->Children[Index].Name == Step.Name && Occurrence++ == Step.Ordinal)
+			{
+				break;
+			}
+		}
+
+		if (Index == Node->Children.size())
+		{
+			throw std::runtime_error("Missing XML field: " + Step.Name);
+		}
+
+		Result.push_back(Index);
+		Node = &Node->Children[Index];
+	}
+
+	return Result;
+}
+
+NamedAddress VehicleWorkspace::Names(DataSection const& Data, NodeAddress const& Address)
+{
+	NamedAddress Result;
+	Section const* Node = &Data.GetRoot();
+
+	for (unsigned long long Index : Address)
+	{
+		Section const& Child = Node->Children.at(Index);
+		size_t Ordinal{};
+
+		for (size_t Before = 0; Before < Index; ++Before)
+		{
+			Ordinal += Node->Children[Before].Name == Child.Name;
+		}
+
+		Result.push_back({Child.Name, Ordinal});
+		Node = &Child;
+	}
+
+	return Result;
+}
+
+Section& VehicleWorkspace::Resolve(DataSection& Data, NodeAddress const& Address)
+{
+	Section* Node = &Data.GetRoot();
+
+	for (unsigned long long Index : Address)
+	{
+		Node = &Node->Children.at(Index);
+	}
+
+	return *Node;
+}
+
+Section const& VehicleWorkspace::Resolve(DataSection const& Data, NodeAddress const& Address)
+{
+	Section const* Node = &Data.GetRoot();
+
+	for (unsigned long long Index : Address)
+	{
+		Node = &Node->Children.at(Index);
+	}
+
+	return *Node;
 }
 
 void VehicleWorkspace::Edit(
@@ -1499,508 +2005,4 @@ size_t VehicleWorkspace::ImportChanges(FileSystem::path const& Source, Vehicle c
 		&VehicleWorkspace::ApplyImportedChanges, this, std::cref(Records), Selected, std::ref(Count)));
 
 	return Count;
-}
-
-SectionStructure const& VehicleWorkspace::ReadScopeStructure(
-	std::map<std::string, SectionStructure>& Tables, std::string const& Path)
-{
-	std::string ResourceKey = Key(Path);
-
-	if (!Tables.contains(ResourceKey))
-	{
-		SectionStructure Shape = DataSection::ParseStructure(Catalogue->GetResources().Find(Path)->Read());
-		bool ComponentTable = ResourceKey.find("/components/") != ResourceKey.npos;
-		std::string Group = NumericKey(ResourceKey, std::vector<std::string_view>{});
-
-		// Reuse the canonical prefix down each branch instead of rebuilding it from the root
-		// (and revalidating the same resource path) for every numeric leaf.
-
-		if (Shape.RealNumber)
-		{
-			RealParameters.insert(Group);
-		}
-
-		IndexRealParameters(
-			Shape, Group, ComponentTable || ResourceKey.ends_with("/list.xml") ? 1 : 0, ComponentTable);
-		Tables.emplace(ResourceKey, std::move(Shape));
-	}
-
-	return Tables.at(ResourceKey);
-}
-
-bool VehicleWorkspace::AcceptsReal(
-	std::string const& Path, Section const& Node, NamedAddress const& Names) const
-{
-	std::string Leaf = TextUtils::Lower(Node.Name);
-
-	if (Leaf == "level" || Leaf == "price" || Leaf == "maxhealth" || Leaf == "maxregenhealth" ||
-		Leaf == "maxammo" || Leaf == "count" || Node.Name.ends_with("Count"))
-	{
-		return false;
-	}
-
-	// Durations and firing rates remain continuous even in a client whose examples are all whole numbers.
-	static std::set<std::string> const Continuous = {"reloadtime",
-		"reloadtimes",
-		"autoreloadtimes",
-		"aimingtime",
-		"repairtime",
-		"rate",
-		"intraclipreload",
-		"intraburstreload",
-		"chargetime",
-		"reloadlocktime",
-		"ratetime",
-		"aftershotdelay",
-		"switchontime",
-		"switchofftime",
-		"stunduration",
-		"minstunduration",
-		"maxstunduration",
-		"duration",
-		"dualgunchargetime",
-		"dualgunreloadcooldown",
-		"dualgunswitchtime"};
-
-	return Continuous.contains(Leaf) || RealParameters.contains(NumericKey(Path, Names)) ||
-		Node.ValueType == 3 || (Node.Value.find_first_of(".eE") != Node.Value.npos && Numbers(Node.Value));
-}
-
-void VehicleWorkspace::CompareXmlStructure(
-	std::string const& Path, NamedAddress& Names, Section const& Before, Section const& After) const
-{
-	bool NumericText = Before.ValueType == 2 && After.ValueType == 1 && AcceptsReal(Path, Before, Names) &&
-		Numbers(Before.Value) && Numbers(After.Value);
-
-	if (Before.Name != After.Name || Before.Attributes != After.Attributes ||
-		(Before.ValueType != After.ValueType && !NumericText))
-	{
-		throw std::runtime_error("XML identity, type or attributes changed");
-	}
-
-	if (IsReadOnly(Before) && Before.Value != After.Value)
-	{
-		throw std::runtime_error("A structural XML value changed");
-	}
-
-	if (!IsReadOnly(Before) && (Before.Value != After.Value || NumericText))
-	{
-		(void)ValidateValue(Path, Before, Before, Names, After.Value);
-	}
-
-	std::vector<Section const*> BeforeChildren, AfterChildren;
-
-	CollectComparableXmlChildren(Before, BeforeChildren);
-	CollectComparableXmlChildren(After, AfterChildren);
-
-	if (BeforeChildren.size() != AfterChildren.size())
-	{
-		throw std::runtime_error("Adding or removing XML nodes is not allowed");
-	}
-
-	std::map<std::string, size_t> Ordinals;
-
-	for (size_t Index = 0; Index < BeforeChildren.size(); ++Index)
-	{
-		std::string const& Name = BeforeChildren[Index]->Name;
-		Names.push_back({Name, Ordinals[Name]++});
-		CompareXmlStructure(Path, Names, *BeforeChildren[Index], *AfterChildren[Index]);
-		Names.pop_back();
-	}
-
-	if (Section const* Health = After.Child("maxHealth"))
-	{
-		if (Section const* Regenerated = After.Child("maxRegenHealth"))
-		{
-			std::optional<std::vector<double>> Maximum = Numbers(Health->Value),
-											   Repaired = Numbers(Regenerated->Value);
-
-			if (Maximum && Repaired && Repaired->front() > Maximum->front())
-			{
-				throw std::runtime_error("Repaired module health exceeds maximum health");
-			}
-		}
-	}
-
-	Section const *Clip = After.Child("clip"), *PreviousClip = Before.Child("clip");
-	Section const *Automatic = After.Child("autoreload"), *PreviousAutomatic = Before.Child("autoreload");
-
-	if (Clip && PreviousClip && Automatic && PreviousAutomatic)
-	{
-		std::optional<std::vector<double>> Times = Numbers(Automatic->Text("reloadTime"));
-		std::optional<std::vector<double>> OldTimes = Numbers(PreviousAutomatic->Text("reloadTime"));
-		std::optional<std::vector<double>> Count = Numbers(Clip->Text("count")),
-										   OldCount = Numbers(PreviousClip->Text("count"));
-
-		if (Times && OldTimes && Count && OldCount && OldTimes->size() == size_t(OldCount->front()) &&
-			Times->size() != size_t(Count->front()))
-		{
-			throw std::runtime_error("Autoreload times must match the native magazine count");
-		}
-	}
-}
-
-void VehicleWorkspace::ValidateStructure(
-	std::string const& Path, DataSection const& Initial, DataSection const& Current) const
-{
-	if (Initial.IsPacked() != Current.IsPacked())
-	{
-		throw std::runtime_error("Changing XML storage format is not allowed");
-	}
-
-	NamedAddress Names;
-
-	CompareXmlStructure(Path, Names, Initial.GetRoot(), Current.GetRoot());
-}
-
-Section VehicleWorkspace::ValidateValue(std::string const& Path,
-	Section const& Initial,
-	Section const& Node,
-	NamedAddress const& Names,
-	std::string const& Value) const
-{
-	if (IsReadOnly(Node))
-	{
-		throw std::runtime_error("This field is structural or read-only");
-	}
-
-	if (Value.size() > 65536)
-	{
-		throw std::runtime_error("XML value exceeds the editor limit");
-	}
-
-	if ((Node.Value == "true" || Node.Value == "false") && Value != "true" && Value != "false" &&
-		Value != "0" && Value != "1")
-	{
-		throw std::runtime_error("Use true, false, zero or one for a boolean value");
-	}
-
-	std::optional<std::vector<double>> OriginalNumbers = Numbers(Node.Value), EditedNumbers = Numbers(Value);
-	bool Real = AcceptsReal(Path, Initial, Names);
-
-	if (OriginalNumbers)
-	{
-		if (!EditedNumbers || OriginalNumbers->size() != EditedNumbers->size())
-		{
-			throw std::runtime_error("Keep the original number of numeric/vector components");
-		}
-
-		for (double Number : *EditedNumbers)
-		{
-			if (!std::isfinite(Number) || std::abs(Number) > 1e12)
-			{
-				throw std::runtime_error("A finite numeric value is required");
-			}
-		}
-
-		if (!Real)
-		{
-			std::istringstream Components(Value);
-			std::string Component;
-			while (Components >> Component)
-			{
-				if (!IntegerLiteral(Component))
-				{
-					throw std::runtime_error("This parameter requires integer values");
-				}
-			}
-		}
-
-		std::string Path = TextUtils::Lower(Display(Names));
-		std::string Leaf = TextUtils::Lower(Node.Name);
-		bool Positive = Leaf == "reloadtime" || Leaf == "aimingtime" || Leaf == "maxhealth" ||
-			Leaf == "power" || Leaf == "smplenginepower" || Leaf == "weight" || Leaf == "terrainresistance" ||
-			Leaf == "terrainresistancefactors" || Leaf == "rate" || Leaf == "reloadtimes" ||
-			Leaf == "shotdispersionradius";
-		bool Nonnegative = Positive || Leaf == "level" || Leaf == "price" || Leaf == "forward" ||
-			Leaf == "backward" || Leaf == "terrainresistance" || Leaf == "shotdispersionradius" ||
-			Leaf == "count" || Leaf == "rate" || Leaf == "fireprobability";
-
-		for (double Number : *EditedNumbers)
-		{
-			if ((Positive && Number <= 0) || (Nonnegative && Number < 0))
-			{
-				throw std::runtime_error("Value is outside the safe range for this parameter");
-			}
-		}
-
-		if (Leaf == "level" &&
-			(EditedNumbers->at(0) < 1 || EditedNumbers->at(0) > 11 ||
-				std::floor(EditedNumbers->at(0)) != EditedNumbers->at(0)))
-		{
-			throw std::runtime_error("Vehicle tier must be an integer from 1 to 11");
-		}
-
-		if ((Leaf == "fireprobability" || Leaf == "firestartingchance" || Leaf == "firepenalty" ||
-				Leaf == "guaranteedstunduration" || Leaf == "damagedurationcoeff" ||
-				Leaf == "guaranteedstuneffect" || Leaf == "damageeffectcoeff" || Leaf == "boostfraction" ||
-				Leaf == "stunfactor") &&
-			(EditedNumbers->at(0) < 0 || EditedNumbers->at(0) > 1))
-		{
-			throw std::runtime_error("Probability must be between zero and one");
-		}
-
-		if ((Leaf == "count" || Leaf.ends_with("shellcount")) &&
-			(Path.find("clip") != Path.npos || Path.find("burst") != Path.npos ||
-				Path.find("double") != Path.npos))
-		{
-			if (EditedNumbers->at(0) < 1 || EditedNumbers->at(0) > 120 ||
-				std::floor(EditedNumbers->at(0)) != EditedNumbers->at(0))
-			{
-				throw std::runtime_error("Native magazine count must be an integer from 1 to 120");
-			}
-		}
-	}
-
-	Section Checked = Node;
-	Checked.ValueType = Initial.ValueType;
-
-	if (Real && OriginalNumbers && Checked.ValueType == 2 && !IntegerLiteral(Value))
-	{
-		Checked.ValueType = 1; // Packed XML also stores native decimal scalars as numeric text.
-	}
-
-	Checked.Set(Value);
-
-	return Checked;
-}
-
-void VehicleWorkspace::Commit(std::function<void()> const& Command)
-{
-	if (InBatch)
-	{
-		Command();
-		return;
-	}
-
-	GameProcess::EnsureWritesAllowed();
-	EditPreimages.clear();
-	std::map<std::string, std::set<std::string>> PreviousOwners = Owners;
-	InBatch = true;
-
-	try
-	{
-		Command();
-
-		// Only documents touched by this transaction need a preimage and validation.
-		// Cached documents for previously viewed vehicles can be very large.
-		for (const std::pair<std::string const, VehicleDocument>& Pair : EditPreimages)
-		{
-			const std::string& Path = Pair.first;
-
-			VehicleDocument const& Data = Documents.at(Path);
-			ValidateStructure(Path, Data.Initial, Data.Current);
-			DataSection::Parse(Data.Current.Serialize());
-		}
-
-		// Pending edits live only in memory and are discarded on exit.
-		++ChangeRevision;
-		InBatch = false;
-		EditPreimages.clear();
-	}
-	catch (...)
-	{
-		for (std::pair<std::string const, VehicleDocument>& Pair : EditPreimages)
-		{
-			const std::string& Path = Pair.first;
-			VehicleDocument& Before = Pair.second;
-
-			Documents.at(Path) = std::move(Before);
-		}
-
-		EditPreimages.clear();
-		Owners = std::move(PreviousOwners);
-		InBatch = false;
-		throw;
-	}
-}
-
-std::vector<std::pair<std::string, Bytes>> VehicleWorkspace::PendingFiles() const
-{
-	std::vector<std::pair<std::string, Bytes>> Result;
-
-	for (const std::pair<std::string const, VehicleDocument>& Pair : Documents)
-	{
-		const std::string& Path = Pair.first;
-		const VehicleDocument& Data = Pair.second;
-
-		if (Data.Current.Serialize() != Data.Loaded.Serialize())
-		{
-			Result.emplace_back(Data.Path, Data.Current.Serialize());
-		}
-	}
-
-	return Result;
-}
-
-void VehicleWorkspace::Persist() const
-{
-	if (CacheFile.empty())
-	{
-		return;
-	}
-
-	std::optional<uint32_t> Existing = FileSystem::exists(CacheFile)
-		? std::optional<uint32_t>(BinaryData::Crc32(FileIO::Read(CacheFile, 256ull * 1024 * 1024)))
-		: std::nullopt;
-
-	if (Existing != CacheCrc)
-	{
-		throw std::runtime_error(
-			"Another editor instance changed this working cache; reload its current data first");
-	}
-
-	if (Applied.empty() && !ResetInProgress && !ApplyInProgress)
-	{
-		GameProcess::EnsureWritesAllowed();
-
-		if (Existing)
-		{
-			FileSystem::remove(FileIO::NativePath(CacheFile));
-		}
-
-		CacheCrc.reset();
-		return;
-	}
-
-	YAML::Node Manifest;
-	Manifest["format"] = "OffHanger.Workspace";
-	Manifest["schema"] = 3;
-	Manifest["reset_in_progress"] = ResetInProgress;
-	Manifest["apply_in_progress"] = ApplyInProgress;
-	Manifest["override_root"] = FileIO::PathUtf8(OverrideRoot);
-	std::vector<std::pair<std::string, Bytes>> Files;
-
-	for (const std::pair<std::string const, VehicleDocument>& Pair : Documents)
-	{
-		const std::string& Path = Pair.first;
-		const VehicleDocument& Data = Pair.second;
-
-		if (!Applied.contains(Path))
-		{
-			continue;
-		}
-
-		YAML::Node Item;
-		Item["path"] = Data.Path;
-		Item["loaded_crc"] = Data.LoadedCrc;
-
-		if (decltype(Owners)::const_iterator Found = Owners.find(Path); Found != Owners.end())
-		{
-			for (std::string const& Owner : Found->second)
-			{
-				Item["vehicles"].push_back(Owner);
-			}
-		}
-
-		Files.emplace_back("initial/" + Path, Data.InitialBytes);
-
-		if (decltype(Applied)::const_iterator Found = Applied.find(Path); Found != Applied.end())
-		{
-			Item["applied"]["existed"] = Found->second.Existed;
-			Item["applied"]["crc"] = Found->second.LastCrc;
-			Item["applied"]["previous_crc"] = Found->second.PreviousCrc;
-
-			if (Found->second.Existed)
-			{
-				Files.emplace_back("preimage/" + Path, Found->second.Before);
-			}
-		}
-
-		Manifest["files"].push_back(Item);
-	}
-
-	std::string Text = YamlFile::Emit(Manifest);
-	Files.emplace_back("workspace.yaml", Bytes(Text.begin(), Text.end()));
-	Archive::WriteZip(CacheFile, Files);
-	CacheCrc = BinaryData::Crc32(FileIO::Read(CacheFile, 256ull * 1024 * 1024));
-}
-
-void VehicleWorkspace::RestoreCache()
-{
-	Archive Cache(CacheFile);
-	std::map<std::string, Bytes> Files;
-	uint64_t Total{};
-
-	for (ZipEntry const& Entry : Cache.GetEntries())
-	{
-		if ((Total += Entry.Size) > 256ull * 1024 * 1024)
-		{
-			throw std::runtime_error("Working cache exceeds size limit");
-		}
-
-		if (!Files.emplace(Key(Entry.Name), Cache.Read(Entry)).second)
-		{
-			throw std::runtime_error("Duplicate cache entry");
-		}
-	}
-
-	Bytes const& Text = Files.at("workspace.yaml");
-	YAML::Node Manifest = YAML::Load(std::string(Text.begin(), Text.end()));
-
-	if (Manifest["format"].as<std::string>() != "OffHanger.Workspace" ||
-		(Manifest["schema"].as<int>() != 2 && Manifest["schema"].as<int>() != 3) ||
-		TextUtils::Lower(Manifest["override_root"].as<std::string>()) !=
-			TextUtils::Lower(FileIO::PathUtf8(OverrideRoot)))
-	{
-		throw std::runtime_error("Working cache belongs to a different game override directory");
-	}
-
-	ResetInProgress = Manifest["reset_in_progress"].as<bool>(false);
-	LegacyLedger = Manifest["schema"].as<int>() == 2;
-	ApplyInProgress = Manifest["apply_in_progress"].as<bool>(false);
-
-	for (YAML::detail::iterator_value Item : Manifest["files"])
-	{
-		if (!Item["applied"])
-		{
-			continue; // Legacy pending drafts are deliberately not restored.
-		}
-
-		std::string Path = Item["path"].as<std::string>(), ResourceKey = Key(Path);
-		VehicleDocument& Data = Document(Path);
-		Data.InitialBytes = Files.at("initial/" + ResourceKey);
-		Data.Initial = DataSection::Parse(Data.InitialBytes);
-
-		if (YAML::Node Record = Item["applied"])
-		{
-			AppliedFile File;
-			File.Existed = Record["existed"].as<bool>();
-			File.LastCrc = Record["crc"].as<uint32_t>();
-			File.PreviousCrc = Record["previous_crc"].as<uint32_t>(0);
-
-			if (File.Existed)
-			{
-				File.Before = Files.at("preimage/" + ResourceKey);
-			}
-
-			FileSystem::path Target = OverrideRoot / TextUtils::Wide(Data.Path);
-			uint32_t Actual = FileSystem::exists(Target) ? BinaryData::Crc32(FileIO::Read(Target)) : 0;
-			bool Restored = ResetInProgress &&
-				(File.Existed ? FileSystem::exists(Target) && Actual == BinaryData::Crc32(File.Before)
-							  : !FileSystem::exists(Target));
-
-			if (Actual != File.LastCrc && Actual != File.PreviousCrc && !Restored)
-			{
-				throw std::runtime_error("An applied editor file was modified externally: " + Data.Path);
-			}
-
-			Applied[ResourceKey] = std::move(File);
-
-			if (FileSystem::is_regular_file(Target))
-			{
-				Bytes ActualBytes = FileIO::Read(Target);
-				Data.Loaded = DataSection::Parse(ActualBytes);
-				Data.LoadedCrc = BinaryData::Crc32(ActualBytes);
-			}
-		}
-
-		Data.Current = Data.Loaded;
-		ValidateStructure(Path, Data.Initial, Data.Current);
-
-		for (YAML::detail::iterator_value Owner : Item["vehicles"])
-		{
-			Owners[ResourceKey].insert(Owner.as<std::string>());
-		}
-	}
 }

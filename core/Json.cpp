@@ -1,6 +1,8 @@
 #include "Json.h"
 #include <set>
 
+static Json JsonSequence(ValuePtr const& P, std::set<Value const*>& Seen, unsigned Depth);
+
 static Json JsonValue(ValuePtr const& P, std::set<Value const*>& Seen, unsigned Depth)
 {
 	if (!P || Depth > 128 || Seen.contains(P.get()))
@@ -10,62 +12,87 @@ static Json JsonValue(ValuePtr const& P, std::set<Value const*>& Seen, unsigned 
 
 	switch (P->Kind)
 	{
-	case ValueKind::None:
-		return nullptr;
-	case ValueKind::Boolean:
-		return bool(P->Integer);
-	case ValueKind::Integer:
-		return P->Integer;
-	case ValueKind::Real:
-		return P->Real;
-	case ValueKind::Long:
-		if (P->LongBytes.size() <= 8)
+		case ValueKind::None:
 		{
-			return P->AsInt();
+			return nullptr;
 		}
-
-		if (P->LongBytes.size() == 9 && !P->LongBytes.back())
+		case ValueKind::Boolean:
 		{
-			return BinaryData::U64(P->LongBytes, 0);
+			return bool(P->Integer);
 		}
+		case ValueKind::Integer:
+		{
+			return P->Integer;
+		}
+		case ValueKind::Real:
+		{
+			return P->Real;
+		}
+		case ValueKind::Long:
+		{
+			if (P->LongBytes.size() <= 8)
+			{
+				return P->AsInt();
+			}
 
-		throw std::runtime_error("Integer exceeds JSON 64-bit range");
-	case ValueKind::Unicode:
-	case ValueKind::Bytes:
-		return P->Text;
-	case ValueKind::List:
-	case ValueKind::Tuple:
+			if (P->LongBytes.size() == 9 && !P->LongBytes.back())
+			{
+				return BinaryData::U64(P->LongBytes, 0);
+			}
+
+			throw std::runtime_error("Integer exceeds JSON 64-bit range");
+		}
+		case ValueKind::Unicode:
+		{
+			return P->Text;
+		}
+		case ValueKind::Bytes:
+		{
+			return P->Text;
+		}
+		case ValueKind::List:
+		{
+			return JsonSequence(P, Seen, Depth);
+		}
+		case ValueKind::Tuple:
+		{
+			return JsonSequence(P, Seen, Depth);
+		}
+		case ValueKind::Dictionary:
+		{
+			Seen.insert(P.get());
+			Json O = Json::object();
+
+			for (const std::pair<ValuePtr, ValuePtr>& Pair : P->Pairs)
+			{
+				const ValuePtr& EntryKey = Pair.first;
+				const ValuePtr& EntryValue = Pair.second;
+
+				O[EntryKey->Display()] = JsonValue(EntryValue, Seen, Depth + 1);
+			}
+
+			Seen.erase(P.get());
+			return O;
+		}
+		default:
+		{
+			throw std::runtime_error("Cannot convert a Python object into a JSON save");
+		}
+	}
+}
+
+static Json JsonSequence(ValuePtr const& P, std::set<Value const*>& Seen, unsigned Depth)
+{
+	Seen.insert(P.get());
+	Json A = Json::array();
+
+	for (const std::shared_ptr<Value>& C : P->Items)
 	{
-		Seen.insert(P.get());
-		Json A = Json::array();
-
-		for (const std::shared_ptr<Value>& C : P->Items)
-		{
-			A.push_back(JsonValue(C, Seen, Depth + 1));
-		}
-
-		Seen.erase(P.get());
-		return A;
+		A.push_back(JsonValue(C, Seen, Depth + 1));
 	}
-	case ValueKind::Dictionary:
-	{
-		Seen.insert(P.get());
-		Json O = Json::object();
 
-		for (const std::pair<ValuePtr, ValuePtr>& Pair : P->Pairs)
-		{
-			const ValuePtr& EntryKey = Pair.first;
-			const ValuePtr& EntryValue = Pair.second;
-
-			O[EntryKey->Display()] = JsonValue(EntryValue, Seen, Depth + 1);
-		}
-
-		Seen.erase(P.get());
-		return O;
-	}
-	default:
-		throw std::runtime_error("Cannot convert a Python object into a JSON save");
-	}
+	Seen.erase(P.get());
+	return A;
 }
 
 ValuePtr SaveJson::Read(Bytes const& Bytes)
